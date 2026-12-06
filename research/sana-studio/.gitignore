@@ -1,0 +1,4 @@
+build/
+test-results/
+.env
+.vite/

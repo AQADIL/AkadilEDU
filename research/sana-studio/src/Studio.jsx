@@ -1,0 +1,621 @@
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
+import {
+  ArrowUp,
+  ArrowUpRight,
+  BookOpen,
+  FileText,
+  FolderOpen,
+  GraduationCap,
+  Menu,
+  MessageSquare,
+  Moon,
+  Paperclip,
+  Play,
+  Plus,
+  Route,
+  Sun,
+  X,
+} from 'lucide-react';
+import { messages } from './i18n';
+import { fileError, formatFileSize, MAX_FILES } from './files';
+import AttachmentDock from './AttachmentDock';
+import ComposerEdge from './ComposerEdge';
+import './style.css';
+
+export default function Studio() {
+  const [lang, setLang] = useState('ru');
+  const t = messages[lang];
+  const [dark, setDark] = useState(false);
+  const [mode, setMode] = useState('explain');
+  const [draft, setDraft] = useState('');
+  const [files, setFiles] = useState([]);
+  const [panel, setPanel] = useState(null);
+  const [menu, setMenu] = useState(false);
+  const [drag, setDrag] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const attachButton = useRef(null);
+  const [error, setError] = useState('');
+  const [typing, setTyping] = useState(false);
+  const typingTimer = useRef(null);
+  const [selected, setSelected] = useState(null);
+  const [confirm, setConfirm] = useState(false);
+  const input = useRef(null);
+  const textarea = useRef(null);
+  const depth = useRef(0);
+  const dialog = useRef(null);
+  const urls = useRef(new Set());
+  const reduced = useReducedMotion();
+  const animation = reduced ? { duration: 0 } : { type: 'spring', stiffness: 280, damping: 30 };
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  }, [lang, dark]);
+  useEffect(() => () => clearTimeout(typingTimer.current), []);
+  useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);
+  useEffect(() => {
+    const key = (event) => {
+      if (event.key === 'Escape') {
+        if (uploadOpen) attachButton.current?.focus();
+        setUploadOpen(false);
+        depth.current = 0;
+        setDrag(false);
+        setPanel(null);
+        setMenu(false);
+        setSelected(null);
+        setConfirm(false);
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [uploadOpen]);
+
+  useEffect(() => {
+    const preventFileNavigation = (event) => {
+      if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+      if (event.type === 'drop') {
+        depth.current = 0;
+        setDrag(false);
+      }
+    };
+    const cancelDrag = () => {
+      depth.current = 0;
+      setDrag(false);
+    };
+    window.addEventListener('dragover', preventFileNavigation);
+    window.addEventListener('drop', preventFileNavigation);
+    window.addEventListener('dragend', cancelDrag);
+    window.addEventListener('blur', cancelDrag);
+    return () => {
+      window.removeEventListener('dragover', preventFileNavigation);
+      window.removeEventListener('drop', preventFileNavigation);
+      window.removeEventListener('dragend', cancelDrag);
+      window.removeEventListener('blur', cancelDrag);
+    };
+  }, []);
+
+  function attach(incoming) {
+    let rejection = '';
+    const accepted = [];
+    for (const file of incoming) {
+      const problem = fileError(file, files.length + accepted.length);
+      if (problem) {
+        rejection = t.fileErrors[problem];
+        continue;
+      }
+      if (
+        [...files, ...accepted].some(
+          (x) => x.name === file.name && x.size === file.size && x.modified === file.lastModified,
+        )
+      )
+        continue;
+      const url = URL.createObjectURL(file);
+      urls.current.add(url);
+      accepted.push({
+        id: crypto.randomUUID(),
+        name: file.name,
+        size: file.size,
+        modified: file.lastModified,
+        type: file.type,
+        url,
+      });
+    }
+    setFiles((current) => [...current, ...accepted]);
+    if (accepted.length) {
+      setUploadOpen(false);
+      textarea.current?.focus();
+    }
+    setError(rejection);
+  }
+  function remove(id) {
+    const file = files.find((x) => x.id === id);
+    if (file) {
+      URL.revokeObjectURL(file.url);
+      urls.current.delete(file.url);
+    }
+    setFiles((current) => current.filter((x) => x.id !== id));
+  }
+  function reset() {
+    files.forEach((file) => {
+      URL.revokeObjectURL(file.url);
+      urls.current.delete(file.url);
+    });
+    setFiles([]);
+    setUploadOpen(false);
+    setDraft('');
+    setError('');
+    setConfirm(false);
+    setMenu(false);
+    textarea.current?.focus();
+  }
+  function openPanel(value) {
+    setPanel(value === panel ? null : value);
+    setMenu(false);
+  }
+  const modes = [
+    ['explain', BookOpen],
+    ['video', Play],
+    ['practice', GraduationCap],
+  ];
+  const sheet = selected || confirm;
+  useEffect(() => {
+    if (!sheet) return;
+    const previousFocus = document.activeElement;
+    dialog.current?.showModal();
+    return () => previousFocus?.focus();
+  }, [sheet]);
+
+  return (
+    <MotionConfig reducedMotion="user" transition={animation}>
+      <div className="studio">
+        {menu && (
+          <button className="nav-scrim" aria-label={t.close} onClick={() => setMenu(false)} />
+        )}
+        <aside className={`rail ${menu ? 'mobile-open' : ''}`}>
+          <a
+            className="brand"
+            aria-label={t.brand}
+            href="#"
+            onClick={(event) => {
+              event.preventDefault();
+              setPanel(null);
+            }}
+          >
+            <span className="brand-logo">
+              <img src="/academy-logo.png" alt="" />
+            </span>
+          </a>
+          <button
+            className="new-chat"
+            onClick={() => (draft || files.length ? setConfirm(true) : reset())}
+          >
+            <Plus size={18} />
+            {t.newChat}
+          </button>
+          <nav>
+            {[
+              [null, MessageSquare, 'chat'],
+              ['materials', FolderOpen, 'materials'],
+              ['plan', Route, 'plan'],
+            ].map(([key, Icon, label]) => (
+              <button
+                key={label}
+                className={panel === key ? 'nav-item active' : 'nav-item'}
+                onClick={() => {
+                  setPanel(key);
+                  setMenu(false);
+                }}
+              >
+                <Icon size={19} />
+                {t[label]}
+                {panel === key && <motion.span layoutId="nav-active" className="nav-dot" />}
+              </button>
+            ))}
+          </nav>
+          <div className="recent">
+            <span>{t.recent}</span>
+            <p>{t.emptyChats}</p>
+          </div>
+        </aside>
+        <div className="workspace">
+          <header>
+            <div className="header-left">
+              <button
+                className="icon-button mobile-menu"
+                onClick={() => setMenu(!menu)}
+                aria-label={t.menu}
+              >
+                <Menu />
+              </button>
+              <span className="mobile-brand brand-logo">
+                <img src="/academy-logo.png" alt={t.brand} />
+              </span>
+              <span className="sana-word">
+                {t.name}
+                <span className="word-dot" />
+              </span>
+              <span className="subtitle">{t.subtitle}</span>
+            </div>
+            <div className="header-right">
+              <select
+                aria-label={t.language}
+                value={lang}
+                onChange={(event) => setLang(event.target.value)}
+              >
+                <option value="kk">ҚАЗ</option>
+                <option value="ru">РУС</option>
+                <option value="en">ENG</option>
+              </select>
+              <button className="icon-button" aria-label={t.theme} onClick={() => setDark(!dark)}>
+                {dark ? <Sun size={19} /> : <Moon size={19} />}
+              </button>
+              <button
+                className={`icon-button ${panel ? 'selected' : ''}`}
+                aria-label={t.materials}
+                onClick={() => openPanel('materials')}
+              >
+                <FolderOpen size={19} />
+              </button>
+            </div>
+          </header>
+          <div className="workarea">
+            <main className="conversation">
+              <motion.section
+                key="welcome"
+                className="welcome"
+                initial={{ opacity: 0, y: reduced ? 0 : 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: reduced ? 0 : -15 }}
+              >
+                <div className="welcome-top">
+                  <div className="welcome-copy">
+                    <h1>{t.title}</h1>
+                    <p>{t.intro}</p>
+                  </div>
+                  <motion.div className="mascot" whileHover={reduced ? {} : { rotate: -3, y: -6 }}>
+                    <img src="/sana.png" alt={t.mascot} />
+                  </motion.div>
+                </div>
+                <div className="prompt-list">
+                  {t.prompts.map((prompt, index) => (
+                    <motion.button
+                      key={index}
+                      initial={{ opacity: 0, x: reduced ? 0 : -12 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: reduced ? 0 : index * 0.06 }}
+                      onClick={() => {
+                        setDraft(prompt);
+                        textarea.current?.focus();
+                      }}
+                    >
+                      <span>{prompt}</span>
+                      <ArrowUpRight size={17} />
+                    </motion.button>
+                  ))}
+                </div>
+              </motion.section>
+              <div className="composer-zone">
+                <motion.form
+                  layout
+                  className={`composer ${files.length ? 'has-files' : ''} ${drag ? 'is-dragging' : ''} ${uploadOpen ? 'upload-open' : ''} ${typing ? 'is-typing' : ''}`}
+                  onDragEnter={(event) => {
+                    if (event.dataTransfer.types.includes('Files')) {
+                      event.preventDefault();
+                      depth.current++;
+                      setDrag(true);
+                    }
+                  }}
+                  onDragLeave={(event) => {
+                    event.preventDefault();
+                    if (--depth.current <= 0) {
+                      depth.current = 0;
+                      setDrag(false);
+                    }
+                  }}
+                  onDragOver={(event) => {
+                    if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    depth.current = 0;
+                    setDrag(false);
+                    attach(Array.from(event.dataTransfer.files));
+                  }}
+
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    setError(t.noModel);
+                  }}
+                >
+                  <ComposerEdge />
+                  <AnimatePresence initial={false}>
+                    {(drag || uploadOpen) && (
+                      <AttachmentDock
+                        dragging={drag}
+                        reduced={reduced}
+                        t={t}
+                        onBrowse={() => input.current?.click()}
+                        onClose={() => {
+                          setUploadOpen(false);
+                          attachButton.current?.focus();
+                        }}
+                      />
+                    )}
+                  </AnimatePresence>
+                  <AnimatePresence initial={false}>
+                    {files.length > 0 && (
+                      <motion.div
+                        className="attachment-tray"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                      >
+                        {files.map((file) => (
+                          <motion.div
+                            layout
+                            key={file.id}
+                            className="attachment"
+                            initial={{ opacity: 0, scale: reduced ? 1 : 0.96, y: reduced ? 0 : 8 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: reduced ? 1 : 0.96 }}
+                          >
+                            <button
+                              className="attachment-open"
+                              onClick={() => setSelected(file)}
+                              type="button"
+                              aria-label={`${t.inspect}: ${file.name}`}
+                            >
+                              {file.type.startsWith('image/') ? (
+                                <img src={file.url} alt="" />
+                              ) : (
+                                <FileText size={22} />
+                              )}
+                              <span>
+                                {file.name}
+                                <small>{formatFileSize(file.size, lang)}</small>
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              className="remove"
+                              aria-label={`${t.remove}: ${file.name}`}
+                              onClick={() => remove(file.id)}
+                            >
+                              <X size={13} />
+                            </button>
+                          </motion.div>
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                  <label className="sr-only" htmlFor="message">
+                    {t.label}
+                  </label>
+                  <textarea
+                    ref={textarea}
+                    id="message"
+                    value={draft}
+                    rows={2}
+                    maxLength={12000}
+                    placeholder={
+                      mode === 'video'
+                        ? t.videoQuestion
+                        : mode === 'practice'
+                          ? t.practiceQuestion
+                          : t.placeholder
+                    }
+                    onChange={(event) => {
+                      setDraft(event.target.value);
+                      setTyping(true);
+                      clearTimeout(typingTimer.current);
+                      typingTimer.current = setTimeout(() => setTyping(false), 1100);
+                    }}
+                    onBlur={() => {
+                      clearTimeout(typingTimer.current);
+                      setTyping(false);
+                    }}
+                    onPaste={(event) => {
+                      const pasted = Array.from(event.clipboardData.files);
+                      if (pasted.length) {
+                        event.preventDefault();
+                        attach(pasted);
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === 'Enter' &&
+                        !event.shiftKey &&
+                        !event.nativeEvent.isComposing
+                      ) {
+                        event.preventDefault();
+                        if (draft.trim() || files.length) setError(t.noModel);
+                      }
+                    }}
+                  />
+                  <div className="composer-toolbar">
+                    <div className="tools">
+                      <button
+                        type="button"
+                        ref={attachButton}
+                        className={`icon-button attach-button ${uploadOpen ? 'expanded' : ''}`}
+                        aria-expanded={uploadOpen}
+                        aria-controls="attachment-dock"
+                        aria-label={t.attach}
+                        disabled={files.length >= MAX_FILES}
+                        onClick={() => setUploadOpen(!uploadOpen)}
+                      >
+                        <Plus size={21} />
+                      </button>
+                      <span className="toolbar-divider" />
+                      <div className="mode-tabs">
+                        {modes.map(([key, Icon]) => (
+                          <button
+                            key={key}
+                            type="button"
+                            aria-pressed={mode === key}
+                            className={mode === key ? 'mode active' : 'mode'}
+                            onClick={() => setMode(key)}
+                          >
+                            {mode === key && (
+                              <motion.span className="mode-background" layoutId="mode" />
+                            )}
+                            <Icon size={15} />
+                            <span>{t[key]}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <motion.button
+                      whileTap={reduced ? {} : { scale: 0.88 }}
+                      className="send"
+                      aria-label={t.send}
+                      disabled={!draft.trim() && !files.length}
+                    >
+                      <ArrowUp size={20} />
+                    </motion.button>
+                  </div>
+                </motion.form>
+                <AnimatePresence>
+                  {error && (
+                    <motion.div
+                      className="notice"
+                      role="alert"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                    >
+                      <p>{error}</p>
+                      <button
+                        className="icon-button"
+                        aria-label={t.clearError}
+                        onClick={() => setError('')}
+                      >
+                        <X size={16} />
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+                <p className="footnote">{t.foot}</p>
+              </div>
+            </main>
+            <AnimatePresence>
+              {panel && (
+                <motion.aside
+                  className="context-panel"
+                  initial={{ width: 0, opacity: 0 }}
+                  animate={{ width: 320, opacity: 1 }}
+                  exit={{ width: 0, opacity: 0 }}
+                >
+                  <div className="panel-inner">
+                    <div className="panel-heading">
+                      <h2>{t[panel]}</h2>
+                      <button
+                        className="icon-button"
+                        aria-label={t.close}
+                        onClick={() => setPanel(null)}
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+                    {panel === 'materials' && files.length ? (
+                      <>
+                        {files.map((file) => (
+                          <button
+                            className="file-row"
+                            key={file.id}
+                            onClick={() => setSelected(file)}
+                          >
+                            <FileText size={19} />
+                            <span>{file.name}</span>
+                            <ArrowUpRight size={15} />
+                          </button>
+                        ))}
+                      </>
+                    ) : (
+                      <div className="panel-empty">
+                        {panel === 'materials' ? <FolderOpen size={38} /> : <Route size={38} />}
+                        <h3>{panel === 'materials' ? t.emptyFiles : t.emptyPlan}</h3>
+                        <p>{panel === 'materials' ? t.filesHint : t.planHint}</p>
+                        {panel === 'materials' && (
+                          <button className="text-button" onClick={() => input.current?.click()}>
+                            <Paperclip size={16} />
+                            {t.attach}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </motion.aside>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+        <input
+          ref={input}
+          type="file"
+          hidden
+          multiple
+          accept="image/png,image/jpeg,image/webp,application/pdf,text/plain"
+          onChange={(event) => {
+            attach(Array.from(event.target.files));
+            event.target.value = '';
+          }}
+        />
+        {sheet && (
+          <div
+            className="modal-backdrop"
+            onClick={() => {
+              setSelected(null);
+              setConfirm(false);
+            }}
+          >
+            <dialog
+              ref={dialog}
+              onCancel={() => {
+                setSelected(null);
+                setConfirm(false);
+              }}
+              aria-modal="true"
+              aria-label={selected?.name || t.deleteDraft}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button
+                autoFocus
+                className="icon-button modal-close"
+                aria-label={t.close}
+                onClick={() => {
+                  setSelected(null);
+                  setConfirm(false);
+                }}
+              >
+                <X />
+              </button>
+              {selected ? (
+                <>
+                  <h2>{selected.name}</h2>
+                  {selected.type.startsWith('image/') ? (
+                    <img className="file-preview" src={selected.url} alt={selected.name} />
+                  ) : (
+                    <p>{t.noPreview}</p>
+                  )}
+                  <a href={selected.url} download={selected.name} className="text-button">
+                    {t.download}
+                  </a>
+                </>
+              ) : (
+                <>
+                  <h2>{t.deleteDraft}</h2>
+                  <div className="dialog-actions">
+                    <button onClick={() => setConfirm(false)}>{t.cancel}</button>
+                    <button onClick={reset}>{t.confirm}</button>
+                  </div>
+                </>
+              )}
+            </dialog>
+          </div>
+        )}
+      </div>
+    </MotionConfig>
+  );
+}
