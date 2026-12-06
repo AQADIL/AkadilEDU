@@ -1,3 +1,4 @@
+import { generateActivity } from './activities.mjs';
 import { readFileSync } from 'node:fs';
 import { loadCatalog, searchCatalog, publicSource, catalogSummary } from './catalog.mjs';
 import {
@@ -9,7 +10,7 @@ import {
 } from './learning.mjs';
 
 const identity = JSON.parse(readFileSync(new URL('./identity.json', import.meta.url), 'utf8'));
-const actions = ['answer', 'identity', 'course_search', 'diagnostic', 'plan'];
+const actions = ['answer', 'identity', 'course_search', 'diagnostic', 'plan', 'interactive'];
 
 export async function routeMessage(history, env, signal, activeDiagnostic) {
   const recent = history.slice(-5).map((message) => ({
@@ -44,7 +45,7 @@ export async function routeMessage(history, env, signal, activeDiagnostic) {
       messages: [
         {
           role: 'system',
-          content: `Classify ONLY what the last user explicitly asks to do. Default to answer. A question asking who the assistant is or who created it uses identity. Questions about capabilities use answer. Neither is diagnostic. Only choose diagnostic when the user explicitly asks to test or practise THEIR OWN academic knowledge. Examples: "Кто тебя создал?" => identity; "Кто такой Akadil Alish?" => identity; "Кто ты?" => identity; "Что ты умеешь?" => answer; "Привет" => answer; "Реши 2x+3=9" => answer; "Дай подсказку к этому заданию" => answer; "Найди урок про логарифмы" => course_search; "Где в видео объясняется периметр?" => course_search; "Дай мне тест" => diagnostic; "Проверь мои знания" => diagnostic; "Что мне учить дальше?" => plan. Never create a test merely because the user asks a question. answer: solve/explain a specific problem, small talk, identity, unusual or general questions. course_search: locate our course, lesson, video, fragment or what was said at a time. diagnostic: the learner asks for practice, a test or checking their weaknesses. plan: asks for a personal study plan, recommendations after results, or what to study next. Do not classify general math explanations as diagnosis. For search query output relevant keywords in Kazakh, Russian and English, translating the math topic (e.g. треугольник үшбұрыш triangle). For vague follow-ups use preceding conversation. Never invent a course ID or timestamp. Active diagnostic: ${Boolean(activeDiagnostic)}. Return only the JSON object.`,
+          content: `Classify ONLY what the last user explicitly asks to do. Default to answer. Choose interactive only if the user explicitly requests an interactive exercise, game, simulation, or HTML learning activity. Examples: "Сделай интерактивную игру про дроби" => interactive; "Generate an HTML simulation" => interactive. A question asking who the assistant is or who created it uses identity. Questions about capabilities use answer. Neither is diagnostic. Only choose diagnostic when the user explicitly asks to test or practise THEIR OWN academic knowledge. Examples: "Кто тебя создал?" => identity; "Кто такой Akadil Alish?" => identity; "Кто ты?" => identity; "Что ты умеешь?" => answer; "Привет" => answer; "Реши 2x+3=9" => answer; "Дай подсказку к этому заданию" => answer; "Найди урок про логарифмы" => course_search; "Где в видео объясняется периметр?" => course_search; "Дай мне тест" => diagnostic; "Проверь мои знания" => diagnostic; "Что мне учить дальше?" => plan. Never create a test merely because the user asks a question. answer: solve/explain a specific problem, small talk, identity, unusual or general questions. course_search: locate our course, lesson, video, fragment or what was said at a time. diagnostic: the learner asks for practice, a test or checking their weaknesses. plan: asks for a personal study plan, recommendations after results, or what to study next. Do not classify general math explanations as diagnosis. For search query output relevant keywords in Kazakh, Russian and English, translating the math topic (e.g. треугольник үшбұрыш triangle). For vague follow-ups use preceding conversation. Never invent a course ID or timestamp. Active diagnostic: ${Boolean(activeDiagnostic)}. Return only the JSON object.`,
         },
         ...recent,
       ],
@@ -77,6 +78,10 @@ export async function prepareAssistant(req, res, body, history, env, signal) {
   const catalog = loadCatalog(env);
   const session = getSession(req, res, env);
   const summary = catalogSummary(catalog);
+  if (typeof body.practiceLessonId === 'string') {
+    const diagnostic = beginDiagnostic(session, catalog, '', body.practiceLessonId);
+    return { direct: true, event: { action: 'diagnostic', diagnostic }, context: { summary } };
+  }
   const active = session.state.diagnostic;
   const activeQuestion =
     active && catalog.questions.find((question) => question.id === active.ids[active.index]);
@@ -119,6 +124,12 @@ export async function prepareAssistant(req, res, body, history, env, signal) {
   if (activeQuestion)
     context.currentQuestion = { text: activeQuestion.text, options: activeQuestion.options };
   const event = { action: route.action };
+  if (route.action === 'interactive')
+    return {
+      direct: true,
+      event: { ...event, activity: await generateActivity(history, body.lang, env, signal) },
+      context,
+    };
   if (route.action === 'identity')
     return {
       direct: true,

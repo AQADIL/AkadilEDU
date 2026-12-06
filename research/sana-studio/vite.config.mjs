@@ -22,6 +22,9 @@ export default defineConfig(({ mode }) => {
       port: Number(env.SANA_PORT),
       strictPort: true,
       open: false,
+      headers: {
+        'Content-Security-Policy': "frame-src 'self' about:; object-src 'none'; base-uri 'self'",
+      },
       fs: {
         allow: [root, fileURLToPath(new URL('../../node_modules', import.meta.url))],
         deny: [

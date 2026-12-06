@@ -26,7 +26,11 @@ import { prepareContent, streamReply } from './chat';
 import './style.css';
 
 export default function Studio() {
-  const [lang, setLang] = useState('ru');
+  const embedded = new URLSearchParams(window.location.search).get('embedded') === '1';
+  const [lang, setLang] = useState(() => {
+    const value = new URLSearchParams(window.location.search).get('lang');
+    return messages[value] ? value : 'ru';
+  });
   const t = messages[lang];
   const [dark, setDark] = useState(false);
   const [learning, setLearning] = useState(null);
@@ -54,6 +58,24 @@ export default function Studio() {
   const urls = useRef(new Set());
   const reduced = useReducedMotion();
   const animation = reduced ? { duration: 0 } : { type: 'spring', stiffness: 280, damping: 30 };
+
+  useEffect(() => {
+    if (!embedded || !import.meta.env.VITE_SANA_PARENT_ORIGIN) return;
+    const origin = import.meta.env.VITE_SANA_PARENT_ORIGIN;
+    const receive = (event) => {
+      if (
+        event.origin !== origin ||
+        event.source !== window.parent ||
+        event.data?.type !== 'sana:appearance'
+      )
+        return;
+      if (messages[event.data.language]) setLang(event.data.language);
+      if (typeof event.data.dark === 'boolean') setDark(event.data.dark);
+    };
+    window.addEventListener('message', receive);
+    window.parent.postMessage({ type: 'sana:ready' }, origin);
+    return () => window.removeEventListener('message', receive);
+  }, [embedded]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -200,7 +222,7 @@ export default function Studio() {
     setMenu(false);
     textarea.current?.focus();
   }
-  async function send(retryId, diagnosticAnswer, message) {
+  async function send(retryId, diagnosticAnswer, message, practiceLessonId) {
     if (request.current || (!retryId && !message && !draft.trim() && !files.length)) return;
     const controller = new AbortController();
     request.current = controller;
@@ -222,11 +244,27 @@ export default function Studio() {
             (turn.answer.trim() || turn.meta) &&
             ['complete', 'truncated', 'stopped'].includes(turn.status),
         )
+        .slice(-3)
         .flatMap((turn) => [
           { role: 'user', content: turn.content },
           {
             role: 'assistant',
-            content: [{ type: 'text', text: turn.answer || JSON.stringify(turn.meta) }],
+            content: [
+              {
+                type: 'text',
+                text:
+                  turn.answer ||
+                  JSON.stringify(
+                    turn.meta?.activity
+                      ? {
+                          action: 'interactive',
+                          title: turn.meta.activity.title,
+                          html: turn.meta.activity.html.slice(0, 8000),
+                        }
+                      : turn.meta,
+                  ),
+              },
+            ],
           },
         ]);
       if (existing)
@@ -243,6 +281,7 @@ export default function Studio() {
             question,
             content,
             answerPayload,
+            practiceLessonId,
             names: files.map((file) => file.name),
             answer: '',
             status: 'pending',
@@ -262,7 +301,12 @@ export default function Studio() {
         }),
       );
       const result = await streamReply(
-        { lang, answer: answerPayload, messages: [...history, { role: 'user', content }] },
+        {
+          lang,
+          answer: answerPayload,
+          practiceLessonId: existing?.practiceLessonId || practiceLessonId,
+          messages: [...history, { role: 'user', content }],
+        },
         controller.signal,
         (text) => {
           setTurns((current) =>
@@ -296,6 +340,10 @@ export default function Studio() {
       }
     }
   }
+  function practice(topic) {
+    setPanel(null);
+    send(null, null, t.practiceTopic.replace('{topic}', topic.title), topic.lessonId);
+  }
   function openPanel(value) {
     setPanel(value === panel ? null : value);
     setMenu(false);
@@ -310,7 +358,7 @@ export default function Studio() {
 
   return (
     <MotionConfig reducedMotion="user" transition={animation}>
-      <div className="studio">
+      <div className={`studio ${embedded ? 'embedded' : ''}`}>
         {menu && (
           <button className="nav-scrim" aria-label={t.close} onClick={() => setMenu(false)} />
         )}
@@ -380,6 +428,25 @@ export default function Studio() {
               <span className="subtitle">{t.subtitle}</span>
             </div>
             <div className="header-right">
+              {embedded && (
+                <button
+                  className="icon-button"
+                  aria-label={t.newChat}
+                  onClick={() =>
+                    draft || files.length || turns.length ? setConfirm(true) : reset()
+                  }
+                >
+                  <Plus size={19} />
+                </button>
+              )}
+              <button
+                className="plan-toggle"
+                aria-pressed={panel === 'plan'}
+                onClick={() => openPanel('plan')}
+              >
+                <Route size={18} />
+                <span>{t.plan}</span>
+              </button>
               <select
                 aria-label={t.language}
                 value={lang}
@@ -389,7 +456,11 @@ export default function Studio() {
                 <option value="ru">РУС</option>
                 <option value="en">ENG</option>
               </select>
-              <button className="icon-button" aria-label={t.theme} onClick={() => setDark(!dark)}>
+              <button
+                className="icon-button theme-switch"
+                aria-label={t.theme}
+                onClick={() => setDark(!dark)}
+              >
                 {dark ? <Sun size={19} /> : <Moon size={19} />}
               </button>
               <button
@@ -476,6 +547,7 @@ export default function Studio() {
                           ) : null}
                           <LearningTools
                             meta={turn.meta}
+                            onPractice={practice}
                             t={t}
                             disabled={busy || index !== turns.length - 1}
                             onAnswer={(question, choice) =>
@@ -728,7 +800,13 @@ export default function Studio() {
                         </button>
                       </>
                     ) : learning?.plan ? (
-                      <StudyPlan plan={learning.plan} t={t} heading={false} />
+                      <StudyPlan
+                        plan={learning.plan}
+                        t={t}
+                        heading={false}
+                        onPractice={practice}
+                        disabled={busy}
+                      />
                     ) : (
                       <div className="panel-empty">
                         <Route size={38} />

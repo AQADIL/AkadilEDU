@@ -146,6 +146,42 @@ test('a typed option is graded without asking the language model', async (t) => 
   assert.equal(result.event.diagnostic.position, 2);
 });
 
+test('practice from a plan stays within the chosen lesson and retains past results', async (t) => {
+  const { session, catalog, env, req, res } = fixture(t);
+  const first = beginDiagnostic(session, catalog, 'triangle');
+  gradeAnswer(session, catalog, { token: first.token, questionId: first.id, choice: 0 });
+  const result = await prepareAssistant(
+    req,
+    res,
+    { practiceLessonId: 'b' },
+    [{ role: 'user', content: [{ type: 'text', text: 'Practice' }] }],
+    env,
+  );
+  assert.equal(result.event.diagnostic.id, 'qb');
+  assert.equal(result.event.diagnostic.total, 1);
+  assert.equal(getSession(req, res, env).state.attempts.length, 1);
+});
+
+test('recent correct practice can move a previously weak topic to review', async (t) => {
+  const { session, catalog, env } = fixture(t);
+  session.state.attempts = [
+    { questionId: 'qa', lessonId: 'a', correct: 0 },
+    ...Array.from({ length: 8 }, () => ({ questionId: 'qa', lessonId: 'a', correct: 1 })),
+  ];
+  const plan = await buildPlan(session, catalog, env);
+  assert.equal(plan.topics.find((topic) => topic.lessonId === 'a').status, 'review');
+  assert.equal(plan.observedAnswers, 9);
+});
+
+test('focused practice starts with an unseen model recommendation from the same lesson', (t) => {
+  const { session, catalog } = fixture(t);
+  catalog.questions.push({ ...catalog.questions[0], id: 'adaptive' });
+  session.state.plan = { topics: [{ lessonId: 'a', nextQuestionId: 'adaptive' }] };
+  assert.equal(beginDiagnostic(session, catalog, '', 'a').id, 'adaptive');
+  session.state.attempts.push({ questionId: 'adaptive', lessonId: 'a', correct: true });
+  assert.equal(beginDiagnostic(session, catalog, '', 'a').id, 'qa');
+});
+
 test('model routing uses constrained actions and rejects invalid tool requests', async (t) => {
   let action = 'course_search';
   const server = createServer(async (req, res) => {

@@ -1,3 +1,4 @@
+import ActivityPreview from './ActivityPreview';
 import { ArrowUpRight, Check, Play } from 'lucide-react';
 import ChatResponse from './ChatResponse';
 
@@ -47,7 +48,7 @@ export function Sources({ sources, t }) {
   );
 }
 
-export function StudyPlan({ plan, t, heading = true }) {
+export function StudyPlan({ plan, t, heading = true, onPractice, disabled }) {
   if (!plan) return null;
   return (
     <section className="study-plan" aria-label={t.plan}>
@@ -61,6 +62,16 @@ export function StudyPlan({ plan, t, heading = true }) {
               <ArrowUpRight size={16} />
             </a>
             <p>{t.topicStatus[topic.status]}</p>
+            {onPractice && (
+              <button
+                className="text-button plan-practice"
+                disabled={disabled}
+                onClick={() => onPractice(topic)}
+              >
+                <Play size={13} />
+                {t.practiceNow}
+              </button>
+            )}
             {topic.attempts > 0 && (
               <small>
                 {t.attemptSummary
@@ -76,11 +87,12 @@ export function StudyPlan({ plan, t, heading = true }) {
   );
 }
 
-export default function LearningTools({ meta, t, disabled, onAnswer }) {
+export default function LearningTools({ meta, t, disabled, onAnswer, onPractice }) {
   if (!meta) return null;
   const question = meta.diagnostic;
   return (
     <>
+      {meta.activity && <ActivityPreview activity={meta.activity} t={t} />}
       {meta.identity && (
         <p>
           {t.identityAnswer
@@ -125,7 +137,7 @@ export default function LearningTools({ meta, t, disabled, onAnswer }) {
           </div>
         </section>
       )}
-      <StudyPlan plan={meta.plan} t={t} />
+      <StudyPlan plan={meta.plan} t={t} onPractice={onPractice} disabled={disabled} />
       <Sources sources={meta.sources} t={t} />
     </>
   );

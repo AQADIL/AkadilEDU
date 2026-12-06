@@ -157,7 +157,15 @@ export function chatMiddleware(
       if (!content.trim() || !finish) throw new Error('interrupted');
       res.end(JSON.stringify({ done: true, truncated: finish === 'length' }) + '\n');
     } catch (error) {
-      const allowed = ['context', 'request', 'file', 'interrupted', 'noQuestions', 'staleQuestion'];
+      const allowed = [
+        'context',
+        'request',
+        'file',
+        'interrupted',
+        'noQuestions',
+        'staleQuestion',
+        'activity',
+      ];
       const code =
         error instanceof SyntaxError
           ? 'request'

@@ -43,9 +43,9 @@ export function visibleQuestion(question, diagnostic, catalog) {
   };
 }
 
-export function beginDiagnostic(session, catalog, query) {
+export function beginDiagnostic(session, catalog, query, focusLessonId) {
   const existing = session.state.diagnostic;
-  if (existing && existing.index < existing.ids.length) {
+  if (!focusLessonId && existing && existing.index < existing.ids.length) {
     const question = catalog.questions.find((item) => item.id === existing.ids[existing.index]);
     if (question) return visibleQuestion(question, existing, catalog);
   }
@@ -58,7 +58,7 @@ export function beginDiagnostic(session, catalog, query) {
         .map((item) => item.id),
     ]),
   ];
-  const ids = order
+  let ids = order
     .filter((id) => catalog.questions.some((question) => question.lessonId === id))
     .slice(0, 5)
     .map((lessonId) => {
@@ -79,6 +79,21 @@ export function beginDiagnostic(session, catalog, query) {
       );
     })
     .filter(Boolean);
+  if (focusLessonId) {
+    const candidates = catalog.questions.filter((question) => question.lessonId === focusLessonId);
+    const unseen = candidates.filter(
+      (question) => !session.state.attempts.some((attempt) => attempt.questionId === question.id),
+    );
+    const recommended = session.state.plan?.topics.find(
+      (topic) => topic.lessonId === focusLessonId,
+    )?.nextQuestionId;
+    unseen.sort(
+      (left, right) => Number(right.id === recommended) - Number(left.id === recommended),
+    );
+    ids = [...unseen, ...candidates.filter((question) => !unseen.includes(question))]
+      .slice(0, 5)
+      .map((question) => question.id);
+  }
   if (!ids.length) throw new Error('noQuestions');
   session.state.diagnostic = { token: randomUUID(), ids, index: 0 };
   session.save();
@@ -172,7 +187,12 @@ export async function learnerEstimates(session, catalog, env, signal) {
   return new Promise((resolve) => {
     const process = execFile(
       env.SANA_PYTHON,
-      [script, '--run', env.SANA_LEARNER_RUN],
+      [
+        script,
+        '--run',
+        env.SANA_LEARNER_RUN,
+        ...(env.SANA_LEARNER_BOOST ? ['--boost', env.SANA_LEARNER_BOOST] : []),
+      ],
       { timeout: 45000, maxBuffer: 1024 * 1024, windowsHide: true, signal },
       (error, stdout) => {
         if (error) return resolve({ status: 'unavailable', estimates: [] });
@@ -193,7 +213,8 @@ export async function buildPlan(session, catalog, env, signal) {
     .filter((lesson) => catalog.questions.some((question) => question.lessonId === lesson.id))
     .map((lesson) => {
       const attempts = session.state.attempts.filter((attempt) => attempt.lessonId === lesson.id);
-      const wrong = attempts.filter((attempt) => !attempt.correct).length;
+      const recent = attempts.slice(-8);
+      const wrong = recent.filter((attempt) => !attempt.correct).length;
       const estimate = model.estimates
         ?.filter(
           (item) =>
@@ -207,15 +228,19 @@ export async function buildPlan(session, catalog, env, signal) {
       return {
         lessonId: lesson.id,
         title: lesson.title,
-        attempts: attempts.length,
+        attempts: recent.length,
         wrong,
-        status: !attempts.length ? 'unassessed' : wrong ? 'needsPractice' : 'review',
+        status: !recent.length
+          ? 'unassessed'
+          : wrong / recent.length > 0.2
+            ? 'needsPractice'
+            : 'review',
         source: publicSource(
           { lesson, kind: 'lesson', text: lesson.title, start: null, end: null },
           env,
         ),
         nextQuestionId: estimate?.question || null,
-        priority: attempts.length ? (wrong + 1) / (attempts.length + 2) + 1 : 0,
+        priority: recent.length ? (wrong + 1) / (recent.length + 2) + 1 : 0,
       };
     })
     .sort((a, b) => b.priority - a.priority);
@@ -224,6 +249,7 @@ export async function buildPlan(session, catalog, env, signal) {
     topics: topics.slice(0, 5),
     modelStatus: model.status,
     modelDomain: model.domain || null,
+    modelVersion: model.model || null,
     modelEstimates: model.estimates || [],
     createdAt: new Date().toISOString(),
   };

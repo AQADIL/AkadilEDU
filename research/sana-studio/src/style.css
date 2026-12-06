@@ -13,6 +13,96 @@
   --selected: #dce8fc;
   --shadow: 0 18px 55px -28px #294b8266;
 }
+.embedded .rail,
+.embedded .nav-scrim,
+.embedded .mobile-menu,
+.embedded .mobile-brand,
+.embedded .header-right select,
+.embedded .theme-switch {
+  display: none;
+}
+.embedded .workspace {
+  min-width: 0;
+}
+.plan-toggle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.plan-toggle[aria-pressed='true'],
+.plan-toggle:hover {
+  background: var(--selected);
+  color: var(--accent);
+}
+.activity {
+  margin: 20px 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.activity-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  background: var(--rail);
+}
+.activity-header h3 {
+  font-size: 16px;
+  margin: 3px 0 0;
+}
+.activity iframe {
+  display: block;
+  width: 100%;
+  height: min(65dvh, 540px);
+  min-height: 320px;
+  border: 0;
+  background: white;
+}
+.activity-launch {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 140px;
+  color: var(--accent);
+  background: var(--panel);
+}
+.activity-launch:hover {
+  background: var(--selected);
+}
+.activity-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+}
+.activity-code {
+  padding: 16px;
+}
+.activity-code pre {
+  max-height: 400px;
+  overflow: auto;
+  white-space: pre;
+  font-size: 12px;
+}
+@media (max-width: 520px) {
+  .plan-toggle {
+    padding: 8px;
+    gap: 5px;
+    font-size: 11px;
+  }
+  .activity-header {
+    padding: 12px;
+  }
+}
 .course-sources,
 .diagnostic,
 .study-plan {
@@ -1504,4 +1594,35 @@ dialog[open] {
     height: calc(100dvh - 70px);
     min-height: 0;
   }
+}
+
+.plan-practice {
+  display: flex;
+  margin: 8px 0 5px;
+  font-size: 12px;
+}
+
+.activity-header-actions {
+  display: flex;
+  gap: 4px;
+}
+.activity:fullscreen {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--panel);
+}
+.activity:fullscreen iframe {
+  flex: 1;
+  height: 0;
+  min-height: 0;
+}
+.activity:fullscreen .activity-code {
+  flex: 1;
+  overflow: auto;
+}
+.activity:fullscreen .activity-code pre {
+  max-height: none;
 }
