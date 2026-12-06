@@ -338,6 +338,149 @@ header {
   width: 100%;
   margin: 0 auto;
 }
+.has-conversation {
+  justify-content: flex-start;
+  padding-top: 24px;
+}
+.chat-transcript {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  flex: 1;
+}
+.chat-turn {
+  padding: 0 0 38px;
+  scroll-margin-top: 100px;
+}
+.question-message {
+  max-width: 85%;
+  width: fit-content;
+  margin: 0 0 28px auto;
+  padding: 14px 20px;
+  border-radius: 20px 20px 5px 20px;
+  background: var(--selected);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.message-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.message-files span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.answer-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-height: 48px;
+}
+.answer-logo {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.answer-body {
+  min-width: 0;
+  flex: 1;
+  line-height: 1.8;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.answer-body p {
+  min-height: 0.6em;
+  white-space: pre-wrap;
+}
+.answer-body h3 {
+  font-size: 16px;
+  margin: 16px 0 8px;
+}
+.answer-body pre {
+  overflow-x: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  line-height: 1.6;
+}
+.answer-body code {
+  font-size: 0.9em;
+}
+.math-block {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.answer-pending {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+.answer-pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: answer-breathe 1.4s ease-in-out infinite;
+}
+.answer-status {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 12px;
+}
+.retry-answer {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 8px 0;
+  color: var(--accent);
+  font-size: 12px;
+}
+.has-conversation .composer-zone {
+  position: sticky;
+  bottom: 0;
+  padding: 16px 0 8px;
+  background: var(--bg);
+}
+@keyframes answer-breathe {
+  50% {
+    opacity: 0.3;
+    transform: scale(0.75);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .answer-pulse {
+    animation: none;
+  }
+}
+@media (max-width: 600px) {
+  .answer-message {
+    gap: 9px;
+  }
+  .answer-logo {
+    width: 24px;
+    height: 24px;
+  }
+  .answer-body {
+    font-size: 14px;
+  }
+  .question-message {
+    max-width: 92%;
+    padding: 12px 15px;
+  }
+  .has-conversation .composer-zone {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}
 .composer {
   position: relative;
   background: var(--panel);
@@ -1230,5 +1373,40 @@ dialog[open] {
   }
   .composer-edge {
     transition: none;
+  }
+}
+.has-conversation {
+  height: calc(100dvh - 86px);
+  min-height: 0;
+  padding-bottom: 8px;
+}
+.has-conversation .chat-transcript {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 0 8px 12px;
+}
+.has-conversation .composer-zone {
+  position: relative;
+  bottom: auto;
+  flex-shrink: 0;
+}
+.answer-body p:empty {
+  display: none;
+}
+.answer-body .math-block .katex-display {
+  margin: 0.5em 0;
+}
+.recent p {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+@media (max-width: 700px) {
+  .conversation.has-conversation {
+    height: calc(100dvh - 70px);
+    min-height: 0;
   }
 }

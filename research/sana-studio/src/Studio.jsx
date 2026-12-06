@@ -14,6 +14,8 @@ import {
   Play,
   Plus,
   Route,
+  RotateCcw,
+  Square,
   Sun,
   X,
 } from 'lucide-react';
@@ -21,6 +23,8 @@ import { messages } from './i18n';
 import { fileError, formatFileSize, MAX_FILES } from './files';
 import AttachmentDock from './AttachmentDock';
 import ComposerEdge from './ComposerEdge';
+import ChatResponse from './ChatResponse';
+import { prepareContent, streamReply } from './chat';
 import './style.css';
 
 export default function Studio() {
@@ -29,6 +33,10 @@ export default function Studio() {
   const [dark, setDark] = useState(false);
   const [mode, setMode] = useState('explain');
   const [draft, setDraft] = useState('');
+  const [turns, setTurns] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const request = useRef(null);
+  const latest = useRef(null);
   const [files, setFiles] = useState([]);
   const [panel, setPanel] = useState(null);
   const [menu, setMenu] = useState(false);
@@ -53,6 +61,7 @@ export default function Studio() {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   }, [lang, dark]);
   useEffect(() => () => clearTimeout(typingTimer.current), []);
+  useEffect(() => () => request.current?.abort(), []);
   useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);
   useEffect(() => {
     const key = (event) => {
@@ -96,6 +105,7 @@ export default function Studio() {
   }, []);
 
   function attach(incoming) {
+    if (request.current) return;
     let rejection = '';
     const accepted = [];
     for (const file of incoming) {
@@ -118,6 +128,7 @@ export default function Studio() {
         size: file.size,
         modified: file.lastModified,
         type: file.type,
+        file,
         url,
       });
     }
@@ -137,6 +148,10 @@ export default function Studio() {
     setFiles((current) => current.filter((x) => x.id !== id));
   }
   function reset() {
+    request.current?.abort();
+    request.current = null;
+    setBusy(false);
+    setTurns([]);
     files.forEach((file) => {
       URL.revokeObjectURL(file.url);
       urls.current.delete(file.url);
@@ -148,6 +163,93 @@ export default function Studio() {
     setConfirm(false);
     setMenu(false);
     textarea.current?.focus();
+  }
+  async function send(retryId) {
+    if (request.current || (!retryId && !draft.trim() && !files.length)) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    setError('');
+    setUploadOpen(false);
+    const id = retryId || crypto.randomUUID();
+    const question = draft.trim();
+    try {
+      const existing = retryId ? turns.find((turn) => turn.id === retryId) : null;
+      const content =
+        existing?.content || (await prepareContent(question, files, controller.signal));
+      controller.signal.throwIfAborted();
+      const history = turns
+        .filter(
+          (turn) =>
+            turn.id !== id &&
+            turn.answer.trim() &&
+            ['complete', 'truncated', 'stopped'].includes(turn.status),
+        )
+        .flatMap((turn) => [
+          { role: 'user', content: turn.content },
+          { role: 'assistant', content: [{ type: 'text', text: turn.answer }] },
+        ]);
+      if (existing)
+        setTurns((current) =>
+          current.map((turn) =>
+            turn.id === id ? { ...turn, answer: '', status: 'pending' } : turn,
+          ),
+        );
+      else {
+        setTurns((current) => [
+          ...current,
+          {
+            id,
+            question,
+            content,
+            names: files.map((file) => file.name),
+            answer: '',
+            status: 'pending',
+          },
+        ]);
+        setDraft('');
+        files.forEach((file) => {
+          URL.revokeObjectURL(file.url);
+          urls.current.delete(file.url);
+        });
+        setFiles([]);
+      }
+      requestAnimationFrame(() =>
+        latest.current?.scrollIntoView({
+          block: 'start',
+          behavior: reduced ? 'instant' : 'smooth',
+        }),
+      );
+      const result = await streamReply(
+        { lang, mode, messages: [...history, { role: 'user', content }] },
+        controller.signal,
+        (text) => {
+          setTurns((current) =>
+            current.map((turn) =>
+              turn.id === id ? { ...turn, answer: turn.answer + text } : turn,
+            ),
+          );
+        },
+      );
+      setTurns((current) =>
+        current.map((turn) =>
+          turn.id === id ? { ...turn, status: result.truncated ? 'truncated' : 'complete' } : turn,
+        ),
+      );
+    } catch (cause) {
+      const stopped = controller.signal.aborted;
+      setTurns((current) =>
+        current.map((turn) =>
+          turn.id === id ? { ...turn, status: stopped ? 'stopped' : 'failed' } : turn,
+        ),
+      );
+      if (!stopped) setError(t.chatErrors[cause.message] || t.chatErrors.unavailable);
+    } finally {
+      if (request.current === controller) {
+        request.current = null;
+        setBusy(false);
+      }
+    }
   }
   function openPanel(value) {
     setPanel(value === panel ? null : value);
@@ -188,7 +290,7 @@ export default function Studio() {
           </a>
           <button
             className="new-chat"
-            onClick={() => (draft || files.length ? setConfirm(true) : reset())}
+            onClick={() => (draft || files.length || turns.length ? setConfirm(true) : reset())}
           >
             <Plus size={18} />
             {t.newChat}
@@ -215,7 +317,7 @@ export default function Studio() {
           </nav>
           <div className="recent">
             <span>{t.recent}</span>
-            <p>{t.emptyChats}</p>
+            <p>{turns[0]?.question || (turns.length ? t.chat : t.emptyChats)}</p>
           </div>
         </aside>
         <div className="workspace">
@@ -260,41 +362,93 @@ export default function Studio() {
             </div>
           </header>
           <div className="workarea">
-            <main className="conversation">
-              <motion.section
-                key="welcome"
-                className="welcome"
-                initial={{ opacity: 0, y: reduced ? 0 : 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: reduced ? 0 : -15 }}
-              >
-                <div className="welcome-top">
-                  <div className="welcome-copy">
-                    <h1>{t.title}</h1>
-                    <p>{t.intro}</p>
-                  </div>
-                  <motion.div className="mascot" whileHover={reduced ? {} : { rotate: -3, y: -6 }}>
-                    <img src="/sana.png" alt={t.mascot} />
-                  </motion.div>
-                </div>
-                <div className="prompt-list">
-                  {t.prompts.map((prompt, index) => (
-                    <motion.button
-                      key={index}
-                      initial={{ opacity: 0, x: reduced ? 0 : -12 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: reduced ? 0 : index * 0.06 }}
-                      onClick={() => {
-                        setDraft(prompt);
-                        textarea.current?.focus();
-                      }}
+            <main className={`conversation ${turns.length ? 'has-conversation' : ''}`}>
+              {!turns.length && (
+                <motion.section
+                  key="welcome"
+                  className="welcome"
+                  initial={{ opacity: 0, y: reduced ? 0 : 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: reduced ? 0 : -15 }}
+                >
+                  <div className="welcome-top">
+                    <div className="welcome-copy">
+                      <h1>{t.title}</h1>
+                      <p>{t.intro}</p>
+                    </div>
+                    <motion.div
+                      className="mascot"
+                      whileHover={reduced ? {} : { rotate: -3, y: -6 }}
                     >
-                      <span>{prompt}</span>
-                      <ArrowUpRight size={17} />
-                    </motion.button>
+                      <img src="/sana.png" alt={t.mascot} />
+                    </motion.div>
+                  </div>
+                  <div className="prompt-list">
+                    {t.prompts.map((prompt, index) => (
+                      <motion.button
+                        key={index}
+                        initial={{ opacity: 0, x: reduced ? 0 : -12 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: reduced ? 0 : index * 0.06 }}
+                        onClick={() => {
+                          setDraft(prompt);
+                          textarea.current?.focus();
+                        }}
+                      >
+                        <span>{prompt}</span>
+                        <ArrowUpRight size={17} />
+                      </motion.button>
+                    ))}
+                  </div>
+                </motion.section>
+              )}
+              {turns.length > 0 && (
+                <section className="chat-transcript" aria-label={t.chat}>
+                  {turns.map((turn, index) => (
+                    <article
+                      className="chat-turn"
+                      key={turn.id}
+                      ref={index === turns.length - 1 ? latest : null}
+                    >
+                      <div className="question-message">
+                        {turn.names.length > 0 && (
+                          <div className="message-files">
+                            {turn.names.map((name, n) => (
+                              <span key={n}>
+                                <FileText size={14} />
+                                {name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {turn.question && <p>{turn.question}</p>}
+                      </div>
+                      <div className="answer-message" aria-busy={turn.status === 'pending'}>
+                        <img className="answer-logo" src="/academy-logo.png" alt={t.name} />
+                        <div className="answer-body">
+                          {turn.answer ? (
+                            <ChatResponse text={turn.answer} />
+                          ) : turn.status === 'pending' ? (
+                            <div className="answer-pending" role="status">
+                              <span className="answer-pulse" />
+                              {t.answering}
+                            </div>
+                          ) : null}
+                          {['stopped', 'truncated', 'failed'].includes(turn.status) && (
+                            <p className="answer-status">{t[turn.status]}</p>
+                          )}
+                          {index === turns.length - 1 && !busy && turn.status !== 'complete' && (
+                            <button className="retry-answer" onClick={() => send(turn.id)}>
+                              <RotateCcw size={15} />
+                              {t.retry}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </article>
                   ))}
-                </div>
-              </motion.section>
+                </section>
+              )}
               <div className="composer-zone">
                 <motion.form
                   layout
@@ -325,7 +479,7 @@ export default function Studio() {
 
                   onSubmit={(event) => {
                     event.preventDefault();
-                    setError(t.noModel);
+                    send();
                   }}
                 >
                   <ComposerEdge />
@@ -429,7 +583,7 @@ export default function Studio() {
                         !event.nativeEvent.isComposing
                       ) {
                         event.preventDefault();
-                        if (draft.trim() || files.length) setError(t.noModel);
+                        send();
                       }
                     }}
                   />
@@ -442,7 +596,7 @@ export default function Studio() {
                         aria-expanded={uploadOpen}
                         aria-controls="attachment-dock"
                         aria-label={t.attach}
-                        disabled={files.length >= MAX_FILES}
+                        disabled={busy || files.length >= MAX_FILES}
                         onClick={() => setUploadOpen(!uploadOpen)}
                       >
                         <Plus size={21} />
@@ -469,10 +623,12 @@ export default function Studio() {
                     <motion.button
                       whileTap={reduced ? {} : { scale: 0.88 }}
                       className="send"
-                      aria-label={t.send}
-                      disabled={!draft.trim() && !files.length}
+                      aria-label={busy ? t.stop : t.send}
+                      type={busy ? 'button' : 'submit'}
+                      onClick={busy ? () => request.current?.abort() : undefined}
+                      disabled={!busy && !draft.trim() && !files.length}
                     >
-                      <ArrowUp size={20} />
+                      {busy ? <Square size={16} fill="currentColor" /> : <ArrowUp size={20} />}
                     </motion.button>
                   </div>
                 </motion.form>
