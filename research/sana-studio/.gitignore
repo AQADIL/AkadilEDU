@@ -4,3 +4,4 @@ test-results/
 .vite/
 runtime/
 models/
+data/

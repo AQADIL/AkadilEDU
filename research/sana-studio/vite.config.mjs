@@ -32,11 +32,12 @@ export default defineConfig(({ mode }) => {
           '.env.*',
           '**/runtime/**',
           '**/models/**',
+          '**/data/**',
           '**/server/**',
           '**/test-results/**',
         ],
       },
-      watch: { ignored: ['**/runtime/**', '**/models/**', '**/test-results/**'] },
+      watch: { ignored: ['**/runtime/**', '**/models/**', '**/data/**', '**/test-results/**'] },
     },
     build: { outDir: 'build' },
   };

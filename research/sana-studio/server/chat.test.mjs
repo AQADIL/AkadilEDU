@@ -34,11 +34,10 @@ test('rejects unbounded context and arbitrary media URLs', () => {
     /file/,
   );
 });
-test('rejects unsupported modes and keeps retrieval limitations explicit', () => {
-  assert.throws(() => systemPrompt('de', 'explain'), /request/);
-  assert.throws(() => systemPrompt('ru', 'admin'), /request/);
-  assert.match(systemPrompt('kk', 'video'), /Never invent video links/);
-  assert.match(systemPrompt('ru', 'practice'), /one suitable exercise at a time/);
+test('validates languages and states retrieval limitations', () => {
+  assert.throws(() => systemPrompt('de'), /request/);
+  assert.match(systemPrompt('kk'), /timestamps must come from these sources/);
+  assert.match(systemPrompt('ru'), /one question at a time/);
 });
 test('decodes split SSE events and multibyte characters', async () => {
   const bytes = new TextEncoder().encode(
@@ -69,21 +68,21 @@ async function setup(t, respond) {
     }),
   );
   const origin = await listen(app);
-  handler = chatMiddleware({
-    SANA_ORIGIN: origin,
-    SANA_MODEL_URL: modelUrl,
-    SANA_MODEL_KEY: 'test-fixture-key',
-  });
+  handler = chatMiddleware(
+    {
+      SANA_ORIGIN: origin,
+      SANA_MODEL_URL: modelUrl,
+      SANA_MODEL_KEY: 'test-fixture-key',
+    },
+    { prepare: async () => ({ direct: false, context: {}, event: { action: 'answer' } }) },
+  );
   t.after(() => {
     app.closeAllConnections();
     app.close();
     model.closeAllConnections();
     model.close();
   });
-  const send = (
-    body = { lang: 'ru', mode: 'explain', messages: [user('Test fixture')] },
-    headers = {},
-  ) =>
+  const send = (body = { lang: 'ru', messages: [user('Test fixture')] }, headers = {}) =>
     fetch(`${origin}/api/chat`, {
       method: 'POST',
       headers: { origin, 'Content-Type': 'application/json', ...headers },
@@ -120,6 +119,7 @@ test('streams content, excludes private reasoning, and reports completion', asyn
   const body = await response.text();
   assert.equal(body.includes('private fixture'), false);
   assert.deepEqual(body.trim().split('\n').map(JSON.parse), [
+    { meta: { action: 'answer' } },
     { text: 'Test answer' },
     { done: true, truncated: false },
   ]);
@@ -140,7 +140,9 @@ test('upstream failures hide internal details and allow retry', async (t) => {
   });
   for (let attempt = 0; attempt < 2; attempt++) {
     const response = await send();
-    assert.equal(response.status, 503);
-    assert.deepEqual(await response.json(), { error: 'unavailable' });
+    assert.equal(response.status, 200);
+    const result = (await response.text()).trim().split('\n').map(JSON.parse);
+    assert.deepEqual(result.at(-1), { error: 'unavailable' });
+    assert.equal(JSON.stringify(result).includes('internal path'), false);
   }
 });
