@@ -26,7 +26,9 @@ test('installed Admin SDK exposes the services used by deployed functions', () =
   assert.equal(typeof getStorage().bucket().deleteFiles, 'function');
   assert.equal(
     getDatabase().ref('courses').toString(),
-    `${JSON.parse(process.env.FIREBASE_CONFIG).databaseURL}/courses`,
+    process.env.FIREBASE_DATABASE_EMULATOR_HOST
+      ? `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}/courses`
+      : `${JSON.parse(process.env.FIREBASE_CONFIG).databaseURL}/courses`,
   );
   assert.deepEqual(functions.syncCourseCatalog.__endpoint.region, [process.env.DATABASE_REGION]);
 });
