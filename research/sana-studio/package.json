@@ -7,6 +7,8 @@
     "model": "node start-model.mjs",
     "build": "vite build . --config vite.config.mjs",
     "test": "node --test server/*.test.mjs src/*.test.js",
-    "lint": "eslint src --ext js,jsx --max-warnings 0 && eslint server start-model.mjs vite.config.mjs --ext mjs --env node --max-warnings 0"
+    "lint": "eslint src --ext js,jsx --max-warnings 0 && eslint server start-model.mjs index-videos.mjs sync-courses.mjs vite.config.mjs --ext mjs --env node --max-warnings 0",
+    "index:videos": "node index-videos.mjs",
+    "sync:courses": "node sync-courses.mjs"
   }
 }
