@@ -9,10 +9,11 @@ import torch
 
 from data import history_features, sequence_windows
 from model import KnowledgeTracer, predict
+from recency import recency_features
 
 
 class LearnerPredictor:
-    def __init__(self, run_path):
+    def __init__(self, run_path, boost_path=None):
         folder = Path(run_path)
         self.vocabulary = json.loads((folder / "vocabulary.json").read_text(encoding="utf-8"))
         self.prior = json.loads((folder / "priors.json").read_text(encoding="utf-8"))["global"]
@@ -21,6 +22,7 @@ class LearnerPredictor:
         self.vectorizer, self.logistic = artifact["vectorizer"], artifact["model"]
         self.calibrator = joblib.load(folder / "calibrator.joblib")
         self.models = []
+        self.boost = joblib.load(boost_path) if boost_path else None
         for seed in [42, 43]:
             model = KnowledgeTracer(len(self.vocabulary)).eval()
             model.load_state_dict(torch.load(folder / f"dkt-{seed}.pt", map_location="cpu", weights_only=True))
@@ -56,10 +58,16 @@ class LearnerPredictor:
             weight = self.selection["neural_weight"]
             blended = np.clip((1 - weight) * pfa + weight * dkt, 1e-6, 1 - 1e-6)
             probability = self.calibrator.predict_proba([[np.log(blended / (1 - blended))]])[0, 1]
+            if self.boost is not None:
+                features = recency_features(frame, self.boost["vocabulary"])[-1:]
+                recency = self.boost["model"].predict_proba(features)[0, 1]
+                weight = self.boost["weight"]
+                mixture = np.clip((1 - weight) * probability + weight * recency, 1e-6, 1 - 1e-6)
+                probability = self.boost["calibrator"].predict_proba([[np.log(mixture / (1 - mixture))]])[0, 1]
             observed = sum(event["skill"] == candidate["skill"] for event in history)
             outputs.append({**candidate, "probability": float(probability), "prior_skill_answers": observed,
                             "status": "limited_history" if observed < 5 else "estimated"})
-        return {"target": "next_response_correctness", "domain": "assistments09_external_benchmark",
+        return {"target": "next_response_correctness", "domain": "assistments09_external_benchmark", "model": "pfa_dkt_recency" if self.boost is not None else "pfa_dkt",
                 "estimates": outputs}
 
     @staticmethod
@@ -76,7 +84,8 @@ if __name__ == "__main__":
     parser.add_argument("--run", required=True)
     parser.add_argument("--input", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--boost")
     args = parser.parse_args()
     payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    result = LearnerPredictor(args.run).predict_candidates(payload["history"], payload["candidates"])
+    result = LearnerPredictor(args.run, args.boost).predict_candidates(payload["history"], payload["candidates"])
     Path(args.output).write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")

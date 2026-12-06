@@ -9,8 +9,9 @@ import torch
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--run", required=True)
+parser.add_argument("--boost")
 args = parser.parse_args()
 torch.set_num_threads(2)
 payload = json.load(sys.stdin)
-result = LearnerPredictor(args.run).predict_candidates(payload["history"], payload["candidates"])
+result = LearnerPredictor(args.run, args.boost).predict_candidates(payload["history"], payload["candidates"])
 sys.stdout.write(json.dumps(result, ensure_ascii=False))
