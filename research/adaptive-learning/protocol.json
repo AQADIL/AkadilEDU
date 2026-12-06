@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "task": "Predict next first-attempt correctness from strictly prior learner interactions",
+  "scope": "External ASSISTments 2009-2010 corrected collapsed benchmark; not AkadilEDU effectiveness",
+  "seed": 42,
+  "partitions": {"train": 0.7, "validation": 0.1, "calibration": 0.1, "test": 0.1},
+  "split_unit": "learner",
+  "order": "order_id ascending within each learner; source documents chronological IDs",
+  "primary_selection_metric": "validation log loss",
+  "candidates": ["global prior", "smoothed skill prior", "PFA with question and prior-history features, C in [0.1, 1, 10]", "causal LSTM knowledge tracing, 96 hidden units, seeds 42 and 43"],
+  "neural_training": {"maximum_epochs": 16, "patience": 3, "batch_size": 64, "window": 128, "context": 32, "learning_rate": 0.001},
+  "ensemble": "Select PFA/DKT blend on validation using weights [0, 0.25, 0.5, 0.75, 1]; calibration split fits Platt scaling",
+  "final_test": "Evaluate only after all candidate selection and calibration; no retuning on final test",
+  "metrics": ["ROC-AUC", "log loss", "Brier score", "accuracy at 0.5", "10-bin ECE", "learner-bootstrap 95% AUC and Brier intervals", "per-skill and history-length breakdowns", "high-confidence coverage and observed accuracy"],
+  "excluded_features": ["current response time", "current hints", "current attempt count", "future responses", "learner ID as model feature"],
+  "limitations": ["No temporal cohort holdout", "Skill bundles treated as categorical concepts", "Fixed-length neural context", "Shared questions can occur across learner splits", "No learning-gain or recommendation-effectiveness claim", "No 99% guarantee"]
+}
