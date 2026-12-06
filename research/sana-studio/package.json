@@ -1,0 +1,12 @@
+{
+  "name": "sana-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite . --config vite.config.mjs",
+    "model": "node start-model.mjs",
+    "build": "vite build . --config vite.config.mjs",
+    "test": "node --test server/*.test.mjs src/*.test.js",
+    "lint": "eslint src --ext js,jsx --max-warnings 0 && eslint server start-model.mjs vite.config.mjs --ext mjs --env node --max-warnings 0"
+  }
+}
