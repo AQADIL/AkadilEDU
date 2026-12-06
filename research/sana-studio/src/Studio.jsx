@@ -3,15 +3,12 @@ import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-
 import {
   ArrowUp,
   ArrowUpRight,
-  BookOpen,
   FileText,
   FolderOpen,
-  GraduationCap,
   Menu,
   MessageSquare,
   Moon,
   Paperclip,
-  Play,
   Plus,
   Route,
   RotateCcw,
@@ -24,6 +21,7 @@ import { fileError, formatFileSize, MAX_FILES } from './files';
 import AttachmentDock from './AttachmentDock';
 import ComposerEdge from './ComposerEdge';
 import ChatResponse from './ChatResponse';
+import LearningTools, { StudyPlan } from './LearningTools';
 import { prepareContent, streamReply } from './chat';
 import './style.css';
 
@@ -31,7 +29,8 @@ export default function Studio() {
   const [lang, setLang] = useState('ru');
   const t = messages[lang];
   const [dark, setDark] = useState(false);
-  const [mode, setMode] = useState('explain');
+  const [learning, setLearning] = useState(null);
+  const [stateError, setStateError] = useState(false);
   const [draft, setDraft] = useState('');
   const [turns, setTurns] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -55,6 +54,43 @@ export default function Studio() {
   const urls = useRef(new Set());
   const reduced = useReducedMotion();
   const animation = reduced ? { duration: 0 } : { type: 'spring', stiffness: 280, damping: 30 };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error('unavailable');
+        return response.json();
+      })
+      .then((state) => {
+        setLearning(state);
+        if (state.diagnostic)
+          setTurns((current) =>
+            current.length
+              ? current
+              : [
+                  {
+                    id: crypto.randomUUID(),
+                    question: '',
+                    content: [{ type: 'text', text: messages.ru.startDiagnosticPrompt }],
+                    names: [],
+                    answer: '',
+                    status: 'complete',
+                    meta: { diagnostic: state.diagnostic },
+                  },
+                ],
+          );
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStateError(true);
+      });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -164,17 +200,18 @@ export default function Studio() {
     setMenu(false);
     textarea.current?.focus();
   }
-  async function send(retryId) {
-    if (request.current || (!retryId && !draft.trim() && !files.length)) return;
+  async function send(retryId, diagnosticAnswer, message) {
+    if (request.current || (!retryId && !message && !draft.trim() && !files.length)) return;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
     setError('');
     setUploadOpen(false);
     const id = retryId || crypto.randomUUID();
-    const question = draft.trim();
+    const question = message || draft.trim();
     try {
       const existing = retryId ? turns.find((turn) => turn.id === retryId) : null;
+      const answerPayload = existing?.answerPayload || diagnosticAnswer;
       const content =
         existing?.content || (await prepareContent(question, files, controller.signal));
       controller.signal.throwIfAborted();
@@ -182,17 +219,20 @@ export default function Studio() {
         .filter(
           (turn) =>
             turn.id !== id &&
-            turn.answer.trim() &&
+            (turn.answer.trim() || turn.meta) &&
             ['complete', 'truncated', 'stopped'].includes(turn.status),
         )
         .flatMap((turn) => [
           { role: 'user', content: turn.content },
-          { role: 'assistant', content: [{ type: 'text', text: turn.answer }] },
+          {
+            role: 'assistant',
+            content: [{ type: 'text', text: turn.answer || JSON.stringify(turn.meta) }],
+          },
         ]);
       if (existing)
         setTurns((current) =>
           current.map((turn) =>
-            turn.id === id ? { ...turn, answer: '', status: 'pending' } : turn,
+            turn.id === id ? { ...turn, answer: '', meta: null, status: 'pending' } : turn,
           ),
         );
       else {
@@ -202,6 +242,7 @@ export default function Studio() {
             id,
             question,
             content,
+            answerPayload,
             names: files.map((file) => file.name),
             answer: '',
             status: 'pending',
@@ -221,7 +262,7 @@ export default function Studio() {
         }),
       );
       const result = await streamReply(
-        { lang, mode, messages: [...history, { role: 'user', content }] },
+        { lang, answer: answerPayload, messages: [...history, { role: 'user', content }] },
         controller.signal,
         (text) => {
           setTurns((current) =>
@@ -229,6 +270,10 @@ export default function Studio() {
               turn.id === id ? { ...turn, answer: turn.answer + text } : turn,
             ),
           );
+        },
+        (meta) => {
+          setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, meta } : turn)));
+          if (meta.plan) setLearning((current) => ({ ...current, plan: meta.plan }));
         },
       );
       setTurns((current) =>
@@ -255,11 +300,6 @@ export default function Studio() {
     setPanel(value === panel ? null : value);
     setMenu(false);
   }
-  const modes = [
-    ['explain', BookOpen],
-    ['video', Play],
-    ['practice', GraduationCap],
-  ];
   const sheet = selected || confirm;
   useEffect(() => {
     if (!sheet) return;
@@ -434,6 +474,18 @@ export default function Studio() {
                               {t.answering}
                             </div>
                           ) : null}
+                          <LearningTools
+                            meta={turn.meta}
+                            t={t}
+                            disabled={busy || index !== turns.length - 1}
+                            onAnswer={(question, choice) =>
+                              send(
+                                null,
+                                { token: question.token, questionId: question.id, choice },
+                                question.options[choice],
+                              )
+                            }
+                          />
                           {['stopped', 'truncated', 'failed'].includes(turn.status) && (
                             <p className="answer-status">{t[turn.status]}</p>
                           )}
@@ -552,13 +604,7 @@ export default function Studio() {
                     value={draft}
                     rows={2}
                     maxLength={12000}
-                    placeholder={
-                      mode === 'video'
-                        ? t.videoQuestion
-                        : mode === 'practice'
-                          ? t.practiceQuestion
-                          : t.placeholder
-                    }
+                    placeholder={t.placeholder}
                     onChange={(event) => {
                       setDraft(event.target.value);
                       setTyping(true);
@@ -601,24 +647,6 @@ export default function Studio() {
                       >
                         <Plus size={21} />
                       </button>
-                      <span className="toolbar-divider" />
-                      <div className="mode-tabs">
-                        {modes.map(([key, Icon]) => (
-                          <button
-                            key={key}
-                            type="button"
-                            aria-pressed={mode === key}
-                            className={mode === key ? 'mode active' : 'mode'}
-                            onClick={() => setMode(key)}
-                          >
-                            {mode === key && (
-                              <motion.span className="mode-background" layoutId="mode" />
-                            )}
-                            <Icon size={15} />
-                            <span>{t[key]}</span>
-                          </button>
-                        ))}
-                      </div>
                     </div>
                     <motion.button
                       whileTap={reduced ? {} : { scale: 0.88 }}
@@ -674,8 +702,15 @@ export default function Studio() {
                         <X size={18} />
                       </button>
                     </div>
-                    {panel === 'materials' && files.length ? (
+                    {panel === 'materials' ? (
                       <>
+                        {learning?.catalog?.courses.map((course) => (
+                          <div className="catalog-row" key={course.id}>
+                            <strong>{course.title}</strong>
+                            <small>{t.lessonCount.replace('{count}', course.lessons)}</small>
+                          </div>
+                        ))}
+                        {stateError && <p className="learning-caption">{t.catalogError}</p>}
                         {files.map((file) => (
                           <button
                             className="file-row"
@@ -687,18 +722,28 @@ export default function Studio() {
                             <ArrowUpRight size={15} />
                           </button>
                         ))}
+                        <button className="text-button" onClick={() => input.current?.click()}>
+                          <Paperclip size={16} />
+                          {t.attach}
+                        </button>
                       </>
+                    ) : learning?.plan ? (
+                      <StudyPlan plan={learning.plan} t={t} heading={false} />
                     ) : (
                       <div className="panel-empty">
-                        {panel === 'materials' ? <FolderOpen size={38} /> : <Route size={38} />}
-                        <h3>{panel === 'materials' ? t.emptyFiles : t.emptyPlan}</h3>
-                        <p>{panel === 'materials' ? t.filesHint : t.planHint}</p>
-                        {panel === 'materials' && (
-                          <button className="text-button" onClick={() => input.current?.click()}>
-                            <Paperclip size={16} />
-                            {t.attach}
-                          </button>
-                        )}
+                        <Route size={38} />
+                        <h3>{t.emptyPlan}</h3>
+                        <p>{t.planHint}</p>
+                        <button
+                          className="text-button"
+                          disabled={busy}
+                          onClick={() => {
+                            setPanel(null);
+                            send(null, null, t.startDiagnosticPrompt);
+                          }}
+                        >
+                          {t.startDiagnostic}
+                        </button>
                       </div>
                     )}
                   </div>

@@ -1,4 +1,4 @@
-export async function streamReply(request, signal, onText) {
+export async function streamReply(request, signal, onText, onMeta) {
   const response = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -25,6 +25,7 @@ export async function streamReply(request, signal, onText) {
         const event = JSON.parse(line);
         if (event.error) throw new Error(event.error);
         if (event.text) onText(event.text);
+        if (event.meta) onMeta?.(event.meta);
         if (event.done) return { truncated: event.truncated };
       }
     }

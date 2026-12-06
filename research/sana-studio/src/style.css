@@ -13,6 +13,146 @@
   --selected: #dce8fc;
   --shadow: 0 18px 55px -28px #294b8266;
 }
+.course-sources,
+.diagnostic,
+.study-plan {
+  margin: 24px 0 8px;
+}
+.course-sources h3,
+.study-plan h3 {
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+.course-source {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+}
+.course-source:hover strong,
+.study-plan a:hover {
+  color: var(--accent);
+}
+.source-number {
+  color: var(--muted);
+  font-size: 12px;
+  padding-top: 3px;
+}
+.source-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.source-copy strong {
+  font-size: 14px;
+  font-weight: 550;
+}
+.source-copy small,
+.learning-caption,
+.diagnostic > small,
+.catalog-row small {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.source-detail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--accent);
+}
+.diagnostic-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.diagnostic-question {
+  margin: 16px 0;
+}
+.diagnostic-options {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.diagnostic-options button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-height: 48px;
+}
+.diagnostic-options button:hover:not(:disabled) {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+.diagnostic-options button:disabled {
+  opacity: 0.65;
+}
+.option-number {
+  color: var(--muted);
+  font-size: 12px;
+}
+.option-content {
+  min-width: 0;
+}
+.answer-feedback {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.answer-feedback > strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.answer-feedback.correct > strong {
+  color: var(--accent);
+}
+.study-plan ol {
+  padding-left: 22px;
+  margin: 18px 0;
+}
+.study-plan li {
+  padding: 0 0 16px 5px;
+}
+.study-plan li::marker {
+  color: var(--muted);
+  font-size: 12px;
+}
+.study-plan li a {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+.study-plan li p {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.study-plan li small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.catalog-row {
+  display: grid;
+  gap: 5px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.context-panel .study-plan {
+  margin-top: 6px;
+}
 :root[data-theme='dark'] {
   color-scheme: dark;
   --bg: #111822;
@@ -524,37 +664,7 @@ header {
 .composer-toolbar {
   justify-content: space-between;
 }
-.toolbar-divider {
-  height: 18px;
-  width: 1px;
-  background: var(--line);
-}
-.mode-tabs {
-  display: flex;
-  gap: 4px;
-}
-.mode {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  padding: 9px;
-  border-radius: 8px;
-  isolation: isolate;
-  white-space: nowrap;
-  color: var(--muted);
-}
-.mode.active {
-  color: var(--accent);
-}
-.mode-background {
-  position: absolute;
-  inset: 0;
-  background: var(--selected);
-  z-index: -1;
-  border-radius: 8px;
-}
+
 .send {
   width: 37px;
   height: 37px;
@@ -938,23 +1048,11 @@ dialog h2 {
     font-size: 16px;
     min-height: 96px;
   }
-  .mode {
-    padding: 8px 6px;
-    font-size: 10px;
-    gap: 4px;
-  }
-  .mode-tabs {
-    gap: 1px;
-  }
-  .mode svg {
-    display: none;
-  }
+
   .tools {
     gap: 4px;
   }
-  .toolbar-divider {
-    display: none;
-  }
+
   .icon-button.attach-button {
     width: 30px;
   }
@@ -1022,10 +1120,7 @@ dialog[open] {
     padding-left: 12px;
     padding-right: 12px;
   }
-  .mode {
-    padding: 8px 4px;
-    font-size: 9px;
-  }
+
   .mascot {
     width: 95px;
   }
