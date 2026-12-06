@@ -90,15 +90,33 @@ export function StudyPlan({ plan, t, heading = true, onPractice, disabled }) {
 export default function LearningTools({ meta, t, disabled, onAnswer, onPractice }) {
   if (!meta) return null;
   const question = meta.diagnostic;
+  const calculation = meta.calculation;
+  const calculatedExpression =
+    calculation &&
+    {
+      solve: `${calculation.input} = 0 \\quad ${calculation.variable} \\in ${calculation.latex}`,
+      differentiate: `\\frac{d}{d${calculation.variable}}\\left(${calculation.input}\\right) = ${calculation.latex}`,
+      integrate: `\\int \\left(${calculation.input}\\right) d${calculation.variable} = ${calculation.latex} + C`,
+      evaluate: `${calculation.input} = ${calculation.latex}`,
+      simplify: `${calculation.input} = ${calculation.latex}`,
+    }[calculation.operation];
   return (
     <>
+      {meta.calculation && (
+        <section className="answer-feedback">
+          <strong>{t.calculation}</strong>
+          <ChatResponse text={`$$${calculatedExpression}$$`} />
+        </section>
+      )}
       {meta.activity && <ActivityPreview activity={meta.activity} t={t} />}
       {meta.identity && (
         <p>
           {t.identityAnswer
             .replace('{name}', meta.identity.name)
-            .replace('{product}', meta.identity.product)
-            .replace('{creator}', meta.identity.creator)}
+            .replaceAll('{product}', meta.identity.product)
+            .replace('{creator}', meta.identity.creator)
+            .replace('{score}', meta.identity.score)
+            .replace('{maximum}', meta.identity.maximum)}
         </p>
       )}
       {meta.feedback && (

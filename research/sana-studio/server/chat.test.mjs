@@ -74,7 +74,12 @@ async function setup(t, respond) {
       SANA_MODEL_URL: modelUrl,
       SANA_MODEL_KEY: 'test-fixture-key',
     },
-    { prepare: async () => ({ direct: false, context: {}, event: { action: 'answer' } }) },
+    {
+      prepare: async () => ({ direct: false, context: {}, event: { action: 'answer' } }),
+      authenticate: async () => {},
+      reserveRequest: () => () => {},
+      accessState: () => ({ authenticated: true }),
+    },
   );
   t.after(() => {
     app.closeAllConnections();
@@ -108,6 +113,7 @@ test('streams content, excludes private reasoning, and reports completion', asyn
     assert.equal(req.headers.authorization, 'Bearer test-fixture-key');
     assert.equal(sent.messages[0].role, 'system');
     assert.equal(sent.chat_template_kwargs.enable_thinking, false);
+    assert.equal(sent.reasoning_format, 'deepseek');
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     res.end(
       'data: {"choices":[{"delta":{"reasoning_content":"private fixture"}}]}\n\ndata: {"choices":[{"delta":{"content":"Test answer"}}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n',
@@ -119,7 +125,7 @@ test('streams content, excludes private reasoning, and reports completion', asyn
   const body = await response.text();
   assert.equal(body.includes('private fixture'), false);
   assert.deepEqual(body.trim().split('\n').map(JSON.parse), [
-    { meta: { action: 'answer' } },
+    { meta: { action: 'answer', access: { authenticated: true } } },
     { text: 'Test answer' },
     { done: true, truncated: false },
   ]);

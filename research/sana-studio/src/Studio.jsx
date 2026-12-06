@@ -3,6 +3,9 @@ import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-
 import {
   ArrowUp,
   ArrowUpRight,
+  BookOpen,
+  ScanLine,
+  LineChart,
   FileText,
   FolderOpen,
   Menu,
@@ -19,6 +22,7 @@ import {
 import { messages } from './i18n';
 import { fileError, formatFileSize, MAX_FILES } from './files';
 import AttachmentDock from './AttachmentDock';
+import ConversationList from './ConversationList';
 import ComposerEdge from './ComposerEdge';
 import ChatResponse from './ChatResponse';
 import LearningTools, { StudyPlan } from './LearningTools';
@@ -32,11 +36,20 @@ export default function Studio() {
     return messages[value] ? value : 'ru';
   });
   const t = messages[lang];
+  const [token, setToken] = useState(embedded ? undefined : null);
+  const [access, setAccess] = useState(null);
+  const [loginReason, setLoginReason] = useState(null);
+  const account = useRef(null);
   const [dark, setDark] = useState(false);
   const [learning, setLearning] = useState(null);
   const [stateError, setStateError] = useState(false);
   const [draft, setDraft] = useState('');
   const [turns, setTurns] = useState([]);
+  const [chats, setChats] = useState([]);
+  const [chatId, setChatId] = useState(() => crypto.randomUUID());
+  const [historyReady, setHistoryReady] = useState(false);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const historyOwner = useRef(undefined);
   const [busy, setBusy] = useState(false);
   const request = useRef(null);
   const latest = useRef(null);
@@ -63,12 +76,30 @@ export default function Studio() {
     if (!embedded || !import.meta.env.VITE_SANA_PARENT_ORIGIN) return;
     const origin = import.meta.env.VITE_SANA_PARENT_ORIGIN;
     const receive = (event) => {
-      if (
-        event.origin !== origin ||
-        event.source !== window.parent ||
-        event.data?.type !== 'sana:appearance'
-      )
+      if (event.origin !== origin || event.source !== window.parent) return;
+      if (event.data?.type === 'sana:auth') {
+        if (account.current !== event.data.uid) {
+          request.current?.abort();
+          setTurns([]);
+          setChats([]);
+          setHistoryReady(false);
+          historyOwner.current = undefined;
+          urls.current.forEach((url) => URL.revokeObjectURL(url));
+          urls.current.clear();
+          setFiles([]);
+          setDraft('');
+          setSelected(null);
+          setPanel(null);
+          setAccess(null);
+          setLearning(null);
+          setLoginReason(null);
+          setError('');
+          account.current = event.data.uid;
+        }
+        setToken(typeof event.data.token === 'string' ? event.data.token : null);
         return;
+      }
+      if (event.data?.type !== 'sana:appearance') return;
       if (messages[event.data.language]) setLang(event.data.language);
       if (typeof event.data.dark === 'boolean') setDark(event.data.dark);
     };
@@ -78,10 +109,14 @@ export default function Studio() {
   }, [embedded]);
 
   useEffect(() => {
+    if (token === undefined) return;
     const controller = new AbortController();
     fetch('/api/state', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: '{}',
       signal: controller.signal,
     })
@@ -90,29 +125,88 @@ export default function Studio() {
         return response.json();
       })
       .then((state) => {
+        setAccess(state.access);
+        setStateError(false);
         setLearning(state);
-        if (state.diagnostic)
-          setTurns((current) =>
-            current.length
-              ? current
-              : [
-                  {
-                    id: crypto.randomUUID(),
-                    question: '',
-                    content: [{ type: 'text', text: messages.ru.startDiagnosticPrompt }],
-                    names: [],
-                    answer: '',
-                    status: 'complete',
-                    meta: { diagnostic: state.diagnostic },
-                  },
-                ],
-          );
       })
       .catch(() => {
         if (!controller.signal.aborted) setStateError(true);
       });
     return () => controller.abort();
-  }, []);
+  }, [token]);
+
+  useEffect(() => {
+    if (token === undefined || !access || historyOwner.current === account.current) return;
+    const controller = new AbortController();
+    fetch('/api/conversations', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ action: 'list' }),
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error('history');
+        return response.json();
+      })
+      .then((data) => {
+        historyOwner.current = account.current;
+        setChats(data.chats);
+        setChatId(data.activeId || crypto.randomUUID());
+        setTurns(
+          (data.chat?.turns || []).map((turn) => ({
+            ...turn,
+            status: turn.status === 'pending' ? 'stopped' : turn.status,
+          })),
+        );
+        setHistoryReady(true);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setError(messages[lang].historyError);
+          setHistoryReady(true);
+        }
+      });
+    return () => controller.abort();
+  }, [token, lang, access]);
+
+  async function historyAction(action, id, title) {
+    if (request.current || historyBusy) return false;
+    const owner = account.current;
+    setHistoryBusy(true);
+    try {
+      const response = await fetch('/api/conversations', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ action, id, title }),
+      });
+      if (!response.ok) throw new Error('history');
+      const data = await response.json();
+      if (owner !== account.current) return false;
+      setChats(data.chats);
+      if (action === 'open' || action === 'new' || (action === 'delete' && id === chatId)) {
+        reset();
+        setChatId(data.activeId || crypto.randomUUID());
+        setTurns(
+          (data.chat?.turns || []).map((turn) => ({
+            ...turn,
+            status: turn.status === 'pending' ? 'stopped' : turn.status,
+          })),
+        );
+      }
+      return true;
+    } catch {
+      setError(t.historyError);
+      return false;
+    } finally {
+      setHistoryBusy(false);
+    }
+  }
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -223,8 +317,14 @@ export default function Studio() {
     textarea.current?.focus();
   }
   async function send(retryId, diagnosticAnswer, message, practiceLessonId) {
+    if (token === undefined || !historyReady || historyBusy) return;
+    if (!access?.authenticated && access?.remaining === 0) {
+      setLoginReason('guestLimit');
+      return;
+    }
     if (request.current || (!retryId && !message && !draft.trim() && !files.length)) return;
     const controller = new AbortController();
+    const requestAccount = account.current;
     request.current = controller;
     setBusy(true);
     setError('');
@@ -282,7 +382,7 @@ export default function Studio() {
             content,
             answerPayload,
             practiceLessonId,
-            names: files.map((file) => file.name),
+            names: files.filter((file) => !file.type.startsWith('image/')).map((file) => file.name),
             answer: '',
             status: 'pending',
           },
@@ -303,6 +403,12 @@ export default function Studio() {
       const result = await streamReply(
         {
           lang,
+          chatId,
+          turnId: id,
+          question: existing?.question ?? question,
+          names:
+            existing?.names ||
+            files.filter((file) => !file.type.startsWith('image/')).map((file) => file.name),
           answer: answerPayload,
           practiceLessonId: existing?.practiceLessonId || practiceLessonId,
           messages: [...history, { role: 'user', content }],
@@ -316,9 +422,11 @@ export default function Studio() {
           );
         },
         (meta) => {
+          if (meta.access) setAccess(meta.access);
           setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, meta } : turn)));
           if (meta.plan) setLearning((current) => ({ ...current, plan: meta.plan }));
         },
+        token,
       );
       setTurns((current) =>
         current.map((turn) =>
@@ -332,17 +440,48 @@ export default function Studio() {
           turn.id === id ? { ...turn, status: stopped ? 'stopped' : 'failed' } : turn,
         ),
       );
-      if (!stopped) setError(t.chatErrors[cause.message] || t.chatErrors.unavailable);
+      if (!stopped) {
+        if (['authRequired', 'verifyEmail', 'guestLimit'].includes(cause.message))
+          setLoginReason(cause.message);
+        else setError(t.chatErrors[cause.message] || t.chatErrors.unavailable);
+      }
     } finally {
       if (request.current === controller) {
         request.current = null;
         setBusy(false);
+        fetch('/api/conversations', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ action: 'list' }),
+        })
+          .then((response) => (response.ok ? response.json() : Promise.reject()))
+          .then((data) => {
+            if (account.current === requestAccount) setChats(data.chats);
+          })
+          .catch(() => {
+            if (account.current === requestAccount) setError(t.historyError);
+          });
       }
     }
   }
   function practice(topic) {
+    if (!access?.authenticated || !access.verified) {
+      setLoginReason(access?.authenticated ? 'verifyEmail' : 'authRequired');
+      return;
+    }
     setPanel(null);
     send(null, null, t.practiceTopic.replace('{topic}', topic.title), topic.lessonId);
+  }
+  function signIn(destination = 'login') {
+    if (destination === 'login' && access?.authenticated && !access.verified)
+      destination = 'email-verification-required';
+    const origin = import.meta.env.VITE_SANA_PARENT_ORIGIN;
+    if (!origin) return;
+    if (embedded) window.parent.postMessage({ type: 'sana:login', destination }, origin);
+    else window.location.assign(new URL(`/${destination}`, origin));
   }
   function openPanel(value) {
     setPanel(value === panel ? null : value);
@@ -378,7 +517,8 @@ export default function Studio() {
           </a>
           <button
             className="new-chat"
-            onClick={() => (draft || files.length || turns.length ? setConfirm(true) : reset())}
+            disabled={busy || historyBusy || !historyReady}
+            onClick={() => (draft || files.length ? setConfirm(true) : historyAction('new'))}
           >
             <Plus size={18} />
             {t.newChat}
@@ -403,10 +543,15 @@ export default function Studio() {
               </button>
             ))}
           </nav>
-          <div className="recent">
-            <span>{t.recent}</span>
-            <p>{turns[0]?.question || (turns.length ? t.chat : t.emptyChats)}</p>
-          </div>
+          <ConversationList
+            chats={chats}
+            activeId={chatId}
+            disabled={busy || historyBusy}
+            loading={!historyReady}
+            onAction={historyAction}
+            t={t}
+            lang={lang}
+          />
         </aside>
         <div className="workspace">
           <header>
@@ -414,7 +559,8 @@ export default function Studio() {
               <button
                 className="icon-button mobile-menu"
                 onClick={() => setMenu(!menu)}
-                aria-label={t.menu}
+                aria-label={t.recent}
+                aria-expanded={menu}
               >
                 <Menu />
               </button>
@@ -432,9 +578,8 @@ export default function Studio() {
                 <button
                   className="icon-button"
                   aria-label={t.newChat}
-                  onClick={() =>
-                    draft || files.length || turns.length ? setConfirm(true) : reset()
-                  }
+                  disabled={busy || historyBusy || !historyReady}
+                  onClick={() => (draft || files.length ? setConfirm(true) : historyAction('new'))}
                 >
                   <Plus size={19} />
                 </button>
@@ -502,12 +647,21 @@ export default function Studio() {
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: reduced ? 0 : index * 0.06 }}
                         onClick={() => {
-                          setDraft(prompt);
+                          setDraft(prompt.text);
                           textarea.current?.focus();
                         }}
                       >
-                        <span>{prompt}</span>
-                        <ArrowUpRight size={17} />
+                        {index === 0 ? (
+                          <BookOpen size={18} />
+                        ) : index === 1 ? (
+                          <ScanLine size={18} />
+                        ) : (
+                          <LineChart size={18} />
+                        )}
+                        <span>
+                          <strong>{prompt.label}</strong>
+                          <small>{prompt.hint}</small>
+                        </span>
                       </motion.button>
                     ))}
                   </div>
@@ -522,6 +676,31 @@ export default function Studio() {
                       ref={index === turns.length - 1 ? latest : null}
                     >
                       <div className="question-message">
+                        {turn.content?.some((part) => part.type === 'image_url') && (
+                          <div className="message-images">
+                            {turn.content
+                              .filter((part) => part.type === 'image_url')
+                              .map((part, n) => (
+                                <button
+                                  key={n}
+                                  aria-label={t.openImage}
+                                  onClick={() =>
+                                    setSelected({
+                                      name: t.attachedImage,
+                                      type: 'image/jpeg',
+                                      url: part.image_url.url,
+                                    })
+                                  }
+                                >
+                                  <img
+                                    src={part.image_url.url}
+                                    alt={t.attachedImage}
+                                    loading="lazy"
+                                  />
+                                </button>
+                              ))}
+                          </div>
+                        )}
                         {turn.names.length > 0 && (
                           <div className="message-files">
                             {turn.names.map((name, n) => (
@@ -574,6 +753,19 @@ export default function Studio() {
                 </section>
               )}
               <div className="composer-zone">
+                {(loginReason || (!access?.authenticated && access?.remaining === 0)) && (
+                  <div className="auth-prompt" role="status">
+                    <p>{t.accessReasons[loginReason || 'guestLimit']}</p>
+                    <div>
+                      <button type="button" onClick={() => signIn()}>
+                        {t.signIn}
+                      </button>
+                      <button type="button" onClick={() => signIn('signup')}>
+                        {t.signUp}
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <motion.form
                   layout
                   className={`composer ${files.length ? 'has-files' : ''} ${drag ? 'is-dragging' : ''} ${uploadOpen ? 'upload-open' : ''} ${typing ? 'is-typing' : ''}`}
@@ -726,7 +918,9 @@ export default function Studio() {
                       aria-label={busy ? t.stop : t.send}
                       type={busy ? 'button' : 'submit'}
                       onClick={busy ? () => request.current?.abort() : undefined}
-                      disabled={!busy && !draft.trim() && !files.length}
+                      disabled={
+                        !busy && (!historyReady || historyBusy || (!draft.trim() && !files.length))
+                      }
                     >
                       {busy ? <Square size={16} fill="currentColor" /> : <ArrowUp size={20} />}
                     </motion.button>
@@ -752,7 +946,11 @@ export default function Studio() {
                     </motion.div>
                   )}
                 </AnimatePresence>
-                <p className="footnote">{t.foot}</p>
+                <p className="footnote">
+                  {access && !access.authenticated && access.remaining > 0
+                    ? t.guestRemaining.replace('{count}', access.remaining)
+                    : t.foot}
+                </p>
               </div>
             </main>
             <AnimatePresence>
@@ -799,6 +997,20 @@ export default function Studio() {
                           {t.attach}
                         </button>
                       </>
+                    ) : access && (!access.authenticated || !access.verified) ? (
+                      <div className="panel-empty">
+                        <p>
+                          {t.accessReasons[access.authenticated ? 'verifyEmail' : 'authRequired']}
+                        </p>
+                        <button className="text-button" onClick={() => signIn()}>
+                          {t.signIn}
+                        </button>
+                        {!access.authenticated && (
+                          <button className="text-button" onClick={() => signIn('signup')}>
+                            {t.signUp}
+                          </button>
+                        )}
+                      </div>
                     ) : learning?.plan ? (
                       <StudyPlan
                         plan={learning.plan}
@@ -887,7 +1099,7 @@ export default function Studio() {
                   <h2>{t.deleteDraft}</h2>
                   <div className="dialog-actions">
                     <button onClick={() => setConfirm(false)}>{t.cancel}</button>
-                    <button onClick={reset}>{t.confirm}</button>
+                    <button onClick={() => historyAction('new')}>{t.confirm}</button>
                   </div>
                 </>
               )}

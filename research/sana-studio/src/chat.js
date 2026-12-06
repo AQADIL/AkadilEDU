@@ -1,7 +1,10 @@
-export async function streamReply(request, signal, onText, onMeta) {
+export async function streamReply(request, signal, onText, onMeta, token) {
   const response = await fetch('/api/chat', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     body: JSON.stringify(request),
     signal,
   });

@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RotateCcw } from 'lucide-react';
+import { onIdTokenChanged } from 'firebase/auth';
+import { auth } from '../firebase/config';
+import { useNavigate } from 'react-router-dom';
 
 export default function SanaLocal() {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const frame = useRef(null);
   const handshake = useRef(false);
   const [ready, setReady] = useState(false);
@@ -15,6 +19,26 @@ export default function SanaLocal() {
 
   useEffect(() => {
     if (!origin) return;
+    let active = true;
+    let generation = 0;
+    const syncAuth = async (user) => {
+      const current = ++generation;
+      try {
+        const token = user ? await user.getIdToken() : null;
+        if (active && current === generation && handshake.current)
+          frame.current?.contentWindow?.postMessage(
+            { type: 'sana:auth', token, uid: user?.uid || null },
+            origin,
+          );
+      } catch {
+        if (active && current === generation)
+          frame.current?.contentWindow?.postMessage(
+            { type: 'sana:auth', token: null, uid: null },
+            origin,
+          );
+      }
+    };
+    const unsubscribe = auth ? onIdTokenChanged(auth, syncAuth) : () => {};
     const sync = () =>
       handshake.current &&
       frame.current?.contentWindow?.postMessage(
@@ -26,16 +50,26 @@ export default function SanaLocal() {
         origin,
       );
     const receive = (event) => {
-      if (
-        event.origin !== origin ||
-        event.source !== frame.current?.contentWindow ||
-        event.data?.type !== 'sana:ready'
-      )
+      if (event.origin !== origin || event.source !== frame.current?.contentWindow) return;
+      if (event.data?.type === 'sana:login') {
+        navigate(
+          event.data.destination === 'signup'
+            ? '/signup'
+            : event.data.destination === 'email-verification-required'
+              ? '/email-verification-required'
+              : '/login',
+          {
+            state: { from: '/sana' },
+          },
+        );
         return;
+      }
+      if (event.data?.type !== 'sana:ready') return;
       setReady(true);
       setFailed(false);
       handshake.current = true;
       sync();
+      syncAuth(auth?.currentUser);
     };
     const observer = new MutationObserver(sync);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
@@ -43,11 +77,13 @@ export default function SanaLocal() {
     sync();
     const timer = setTimeout(() => setFailed(true), 12000);
     return () => {
+      active = false;
+      unsubscribe();
       observer.disconnect();
       window.removeEventListener('message', receive);
       clearTimeout(timer);
     };
-  }, [origin, language, revision]);
+  }, [origin, language, revision, navigate]);
 
   return (
     <section
@@ -75,6 +111,7 @@ export default function SanaLocal() {
             <button
               className="inline-flex items-center gap-2 rounded-lg px-4 py-2 bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300"
               onClick={() => {
+                handshake.current = false;
                 setFailed(false);
                 setReady(false);
                 setRevision((value) => value + 1);

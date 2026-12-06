@@ -1,6 +1,6 @@
 import i18n from '../i18n';
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { User, Mail, Lock, AlertCircle, Loader2 } from 'lucide-react';
 import { signupWithEmail, loginWithGoogle } from '../firebase/auth';
@@ -8,6 +8,7 @@ import { signupWithEmail, loginWithGoogle } from '../firebase/auth';
 export default function Signup() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
@@ -98,7 +99,7 @@ export default function Signup() {
     try {
       await loginWithGoogle();
 
-      navigate('/');
+      navigate(import.meta.env.DEV && location.state?.from === '/sana' ? '/sana' : '/');
     } catch (error) {
       if (error.code === 'auth/popup-closed-by-user') {
         setError(i18n.t('ui.signupCancelled'));

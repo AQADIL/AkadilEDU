@@ -9,6 +9,7 @@ export default function Login() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
+  const destination = import.meta.env.DEV && location.state?.from === '/sana' ? '/sana' : '/';
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -44,7 +45,7 @@ export default function Login() {
 
     try {
       await loginWithEmail(formData.email, formData.password);
-      navigate('/');
+      navigate(destination);
     } catch (error) {
       switch (error.code) {
         case 'auth/user-not-found':
@@ -83,7 +84,7 @@ export default function Login() {
         return;
       }
 
-      navigate('/');
+      navigate(destination);
     } catch (error) {
       if (error.code === 'auth/popup-closed-by-user') {
         setError(i18n.t('ui.signinCancelled'));
@@ -246,6 +247,11 @@ export default function Login() {
             {t('auth.dontHaveAccount')}{' '}
             <Link
               to="/signup"
+              state={
+                import.meta.env.DEV && location.state?.from === '/sana'
+                  ? { from: '/sana' }
+                  : undefined
+              }
               className="text-primary-600 dark:text-primary-400 font-medium hover:underline"
             >
               {t('auth.signUpHere')}

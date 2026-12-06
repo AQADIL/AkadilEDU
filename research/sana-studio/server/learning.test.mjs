@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { loadCatalog, searchCatalog, publicSource } from './catalog.mjs';
 import { getSession, beginDiagnostic, gradeAnswer, buildPlan } from './learning.mjs';
-import { assistantState, prepareAssistant, routeMessage } from './assistant.mjs';
+import { assistantState, prepareAssistant, routeMessage, identityIntent } from './assistant.mjs';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 
@@ -58,7 +58,7 @@ function fixture(t) {
       cookie = value.split(';')[0];
     },
   };
-  const req = { headers: {} };
+  const req = { headers: {}, sanaUser: { uid: 'fixture', email_verified: true } };
   const session = getSession(req, res, env);
   req.headers.cookie = cookie;
   return { env, req, res, session, catalog: loadCatalog(env) };
@@ -73,6 +73,23 @@ test('course search links a real lesson without fabricating a timestamp', (t) =>
   assert.equal(new URL(source.href).searchParams.has('t'), false);
   assert.equal(source.durationSeconds, 7200);
   assert.equal(searchCatalog(catalog, 'unrelated').length, 0);
+});
+
+test('creator profile responds without model latency and does not intercept proof requests', async (t) => {
+  const { env, req, res } = fixture(t);
+  const result = await prepareAssistant(
+    req,
+    res,
+    { lang: 'ru' },
+    [{ role: 'user', content: [{ type: 'text', text: 'Кто тебя создал?' }] }],
+    env,
+  );
+  assert.equal(result.direct, true);
+  assert.equal(result.event.identity.creator, 'Akadil ALish');
+  assert.equal(result.event.identity.score, 140);
+  assert.equal(identityIntent('Докажи результат Akadil ALish'), false);
+  assert.equal(identityIntent('Кто автор романа Война и мир?'), false);
+  assert.equal(identityIntent('У Akadil 5 книг. Он купил ещё 2. Сколько книг?'), false);
 });
 
 test('rejects wrong-language and unreviewed ASR while preserving real segment offsets', (t) => {
@@ -134,6 +151,21 @@ test('session state persists and stays isolated between browsers', (t) => {
   const other = assistantState({ headers: {} }, res, env);
   assert.equal(other.diagnostic, null);
   assert.equal(other.plan, null);
+});
+
+test('guest API calls cannot start practice, submit answers or read learning records', async (t) => {
+  const { session, catalog, env, req, res } = fixture(t);
+  const question = beginDiagnostic(session, catalog, 'triangle');
+  delete req.sanaUser;
+  const history = [{ role: 'user', content: [{ type: 'text', text: 'Practice' }] }];
+  for (const body of [
+    { practiceLessonId: 'a' },
+    { answer: { token: question.token, questionId: question.id, choice: 1 }, uid: 'fixture' },
+  ])
+    await assert.rejects(prepareAssistant(req, res, body, history, env), /authRequired/);
+  const state = assistantState(req, res, env);
+  assert.equal(state.plan, null);
+  assert.equal(state.diagnostic, null);
 });
 
 test('a typed option is graded without asking the language model', async (t) => {

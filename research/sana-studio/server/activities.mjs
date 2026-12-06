@@ -1,3 +1,5 @@
+import { structuredReply, textHistory } from './model.mjs';
+import { renderActivity } from './activity-renderer.mjs';
 import { randomUUID } from 'node:crypto';
 import { Script } from 'node:vm';
 
@@ -42,80 +44,40 @@ export function validateActivity(value) {
 }
 
 export async function generateActivity(history, lang, env, signal) {
-  const language = { kk: 'Kazakh', ru: 'Russian', en: 'English' }[lang];
-  if (!language) throw new Error('request');
-  const request = history.slice(-3).map((message) => ({
-    role: message.role,
-    content: message.content
-      .filter((part) => part.type === 'text')
-      .map((part) => part.text)
-      .join('\n')
-      .slice(0, 4000),
-  }));
-  let repair = [];
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const response = await fetch(new URL('/v1/chat/completions', env.SANA_MODEL_URL), {
-      method: 'POST',
-      signal,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${env.SANA_MODEL_KEY}`,
+  const spec = await structuredReply(
+    [
+      {
+        role: 'system',
+        content:
+          'Select a supported educational simulation for the learner. Return kind and values. Kinds: circle (area and circumference), fraction (part of ONE whole), linear (y=ax+b), quadratic (y=ax^2+bx+c), probability (equally likely finite outcomes), motion (constant speed s=v*t). Use unsupported for topics outside these definitions, quiz requests, unrelated subjects, wave or acceleration simulations. Values is an integer array in control order; use [] when no specific values are requested. Controls: circle [radius 1..10]; fraction [numerator 0..12, denominator 1..12]; linear [a -5..5,b -10..10,x -5..5]; quadratic [a -3..3,b -6..6,c -10..10,x -5..5]; probability [favorable 0..10,total 1..10]; motion [speed 0..30 m/s,time 0..20 s]. Never fabricate an alternative topic. If requested values are outside the supported ranges, use unsupported. Use the preceding conversation for follow-ups.',
       },
-      body: JSON.stringify({
-        stream: false,
-        temperature: 0.2,
-        max_tokens: 2600,
-        chat_template_kwargs: { enable_thinking: false },
-        response_format: {
-          type: 'json_schema',
-          json_schema: {
-            name: 'learning_activity',
-            schema: {
-              type: 'object',
-              properties: { title: { type: 'string' }, html: { type: 'string' } },
-              required: ['title', 'html'],
-              additionalProperties: false,
-            },
-          },
+      ...textHistory(history),
+    ],
+    {
+      type: 'object',
+      properties: {
+        kind: {
+          type: 'string',
+          enum: [
+            'circle',
+            'fraction',
+            'linear',
+            'quadratic',
+            'probability',
+            'motion',
+            'unsupported',
+          ],
         },
-        messages: [
-          {
-            role: 'system',
-            content: `Create one small, complete, working interactive educational HTML activity requested by the learner. All visible text must be in ${language}. Return JSON with title and html. The html is a body fragment with inline style and one inline script, not Markdown. No external libraries, network, URLs, imports, forms, iframes, images, storage, parent/top/window.location access, eval or inline onclick/oninput attributes. Use addEventListener. Use only standard DOM, HTML, CSS, SVG or canvas and simple finite calculations. Implement meaningful input, feedback and reset. For each variable use exactly one range input and an output label; do not create a second number input. Read Number(slider.value) inside update(), register slider.addEventListener("input", update), and call update() initially and after reset. When a slider changes a quantity, its visual representation must change too: use a fixed SVG viewBox or fixed canvas coordinate system, and update the relevant shape radius or position. Never cancel a changing input by dividing by that same input. Use width:100% and max-width for all visual containers; avoid fixed mobile widths. For a game award points only after actual correct answers; never fake progress. Compute answers mathematically, do not make unsupported claims about mastery. Prefer an understandable visual simulation with a slider and formula, or a small quiz. Validate numeric input and handle zero/negative values where relevant. Keep under 120 lines and 12000 characters. Use responsive layout with min-width:0, no fixed page width, touch targets at least 40px, readable contrast, blue accent, system font. Use buttons type=button. Do not use emoji. Do not reproduce unknown course content. If a request lacks a topic, use the preceding math conversation. The enclosing app will isolate the HTML; do not implement security controls inside the activity.`,
-          },
-          ...request,
-          ...repair,
-        ],
-      }),
-    });
-    if (!response.ok) throw new Error('unavailable');
-    const result = await response.json();
-    if (result.choices?.[0]?.finish_reason !== 'stop') throw new Error('activity');
-    if (attempt === 0) {
-      repair = [
-        { role: 'assistant', content: result.choices[0].message.content },
-        {
-          role: 'user',
-          content:
-            'Review the activity as a mathematics teacher and JavaScript debugger. Return the complete corrected JSON, not commentary. Independently derive every formula from the original request and verify constants and units. Mentally calculate the output at the minimum, midpoint and maximum inputs. For a circle, area is Math.PI * radius * radius, not radius squared alone. Trace every event handler. Simplify to ONE range input per variable, removing duplicate number inputs. Inside update() read Number(slider.value), update the output label, computed result and shape. Register update on the range input event. Reset the range value and call update. Display decimal results with toFixed(2), not integer rounding. Use a fixed SVG coordinate system; keep the shape centered and its maximum size inside the viewBox with padding. Verify that different inputs visibly change the result and shape. Remove unsupported claims and fix all discovered errors. Keep the original language and task.',
-        },
-      ];
-      continue;
-    }
-    try {
-      return validateActivity(JSON.parse(result.choices[0].message.content));
-    } catch (error) {
-      if (attempt === 2 || !['activity', 'activitySyntax'].includes(error.message))
-        throw new Error('activity');
-      repair = [
-        { role: 'assistant', content: result.choices[0].message.content },
-        {
-          role: 'user',
-          content:
-            'The activity failed validation. Return the complete corrected JSON. Use a body fragment, no metadata or external resources. JavaScript must compile: use actual line breaks, never literal backslash-n outside a string. Use addEventListener and no inline handlers. Keep the original learning task.',
-        },
-      ];
-    }
-  }
-  throw new Error('activity');
+        values: { type: 'array', items: { type: 'integer' }, maxItems: 4 },
+      },
+      required: ['kind', 'values'],
+      additionalProperties: false,
+    },
+    env,
+    signal,
+    180,
+  );
+  if (spec.kind === 'unsupported') return null;
+  const rendered = renderActivity(spec, lang);
+  return { ...validateActivity(rendered), kind: rendered.kind, values: rendered.values };
 }

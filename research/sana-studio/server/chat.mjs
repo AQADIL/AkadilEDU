@@ -1,5 +1,7 @@
 const MAX_BODY = 12 * 1024 * 1024;
 import { basePrompt, prepareAssistant, assistantState } from './assistant.mjs';
+import { authenticate, accessState, reserveRequest, recordForeground } from './access.mjs';
+import { beginTurn, manageConversations } from './conversations.mjs';
 
 export function validateMessages(value) {
   if (!Array.isArray(value) || !value.length || value.length > 20) throw new Error('context');
@@ -63,8 +65,10 @@ export function chatMiddleware(
 ) {
   let busy = false;
   return async (req, res, next) => {
-    if (!['/api/chat', '/api/state'].includes(req.url)) return next();
+    if (!['/api/chat', '/api/state', '/api/conversations'].includes(req.url)) return next();
     const fail = (status, code) => {
+      if (res.destroyed || res.writableEnded) return;
+      if (res.headersSent) return res.end(JSON.stringify({ error: code }) + '\n');
       res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({ error: code }));
     };
@@ -76,13 +80,44 @@ export function chatMiddleware(
     )
       return fail(403, 'request');
     if (!req.headers['content-type']?.startsWith('application/json')) return fail(415, 'request');
+    if (req.url === '/api/conversations') {
+      try {
+        await (services.authenticate || authenticate)(req, env);
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > 4096) throw new Error('request');
+          chunks.push(chunk);
+        }
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        if (!body || typeof body !== 'object') throw new Error('request');
+        const payload = manageConversations(req, res, env, body);
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(payload));
+      } catch (error) {
+        fail(
+          error.message === 'authRequired' ? 401 : 400,
+          error.message === 'authRequired' ? 'authRequired' : 'request',
+        );
+      }
+      return;
+    }
     if (req.url === '/api/state') {
       try {
-        const state = services.state(req, res, env);
+        await (services.authenticate || authenticate)(req, env);
+        const state = await services.state(req, res, env);
+        const payload = JSON.stringify({
+          ...state,
+          access: (services.accessState || accessState)(req, env),
+        });
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        res.end(JSON.stringify(state));
-      } catch {
-        fail(503, 'unavailable');
+        res.end(payload);
+      } catch (error) {
+        fail(
+          error.message === 'authRequired' ? 401 : 503,
+          error.message === 'authRequired' ? 'authRequired' : 'unavailable',
+        );
       }
       return;
     }
@@ -101,7 +136,15 @@ export function chatMiddleware(
       if (!res.writableEnded) controller.abort();
     };
     res.on('close', abort);
+    let refund = () => {};
+    let completed = false;
+    let releaseForeground = () => {};
+    let savedTurn;
+    let savedMeta = null;
+    let content = '';
+    let finalStatus = 'stopped';
     try {
+      if (!services.background) releaseForeground = recordForeground(env);
       const chunks = [];
       let size = 0;
       for await (const chunk of req) {
@@ -112,15 +155,27 @@ export function chatMiddleware(
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       if (!body || typeof body !== 'object') throw new Error('request');
       const history = validateMessages(body.messages);
+      systemPrompt(body.lang);
+      await (services.authenticate || authenticate)(req, env);
+      refund = (services.reserveRequest || reserveRequest)(req, env);
+      if (body.chatId) savedTurn = beginTurn(req, res, env, body, history.at(-1).content);
       const prepared = await services.prepare(req, res, body, history, env, controller.signal);
+      savedMeta = prepared.event;
       const prompt = systemPrompt(body.lang, prepared.context);
       res.writeHead(200, {
         'Content-Type': 'application/x-ndjson',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
       });
-      res.write(JSON.stringify({ meta: prepared.event }) + '\n');
+      res.write(
+        JSON.stringify({
+          meta: { ...prepared.event, access: (services.accessState || accessState)(req, env) },
+        }) + '\n',
+      );
       if (prepared.direct) {
+        savedTurn?.save('', savedMeta, 'complete');
+        savedTurn = null;
+        completed = true;
         res.end(JSON.stringify({ done: true, truncated: false }) + '\n');
         return;
       }
@@ -134,15 +189,19 @@ export function chatMiddleware(
         body: JSON.stringify({
           messages: [{ role: 'system', content: prompt }, ...history],
           stream: true,
-          temperature: 0.3,
+          temperature: 0.2,
           top_p: 0.9,
-          max_tokens: 1400,
-          chat_template_kwargs: { enable_thinking: false },
+          max_tokens:
+            prepared.context.action === 'solve' && !prepared.context.calculation ? 1300 : 900,
+          reasoning_format: 'deepseek',
+          reasoning_budget_tokens: 256,
+          chat_template_kwargs: {
+            enable_thinking: prepared.context.action === 'solve' && !prepared.context.calculation,
+          },
         }),
       });
       if (!upstream.ok) throw new Error(upstream.status === 400 ? 'context' : 'unavailable');
 
-      let content = '';
       let finish = null;
       for await (const event of readEvents(upstream.body)) {
         if (event.error) throw new Error('unavailable');
@@ -155,6 +214,10 @@ export function chatMiddleware(
         if (choice?.finish_reason) finish = choice.finish_reason;
       }
       if (!content.trim() || !finish) throw new Error('interrupted');
+      finalStatus = finish === 'length' ? 'truncated' : 'complete';
+      savedTurn?.save(content, savedMeta, finalStatus);
+      savedTurn = null;
+      completed = true;
       res.end(JSON.stringify({ done: true, truncated: finish === 'length' }) + '\n');
     } catch (error) {
       const allowed = [
@@ -165,6 +228,10 @@ export function chatMiddleware(
         'noQuestions',
         'staleQuestion',
         'activity',
+        'authRequired',
+        'verifyEmail',
+        'guestLimit',
+        'historyFull',
       ];
       const code =
         error instanceof SyntaxError
@@ -176,9 +243,24 @@ export function chatMiddleware(
               : 'unavailable';
       if (!res.destroyed) {
         if (res.headersSent) res.end(JSON.stringify({ error: code }) + '\n');
-        else fail(['request', 'file', 'context'].includes(code) ? 400 : 503, code);
+        else
+          fail(
+            ['authRequired', 'verifyEmail', 'guestLimit'].includes(code)
+              ? 401
+              : ['request', 'file', 'context'].includes(code)
+                ? 400
+                : 503,
+            code,
+          );
       }
     } finally {
+      try {
+        savedTurn?.save(content, savedMeta, controller.signal.aborted ? 'stopped' : 'failed');
+      } catch {
+        completed = false;
+      }
+      releaseForeground();
+      if (!completed) refund();
       clearTimeout(timer);
       res.off('close', abort);
       busy = false;

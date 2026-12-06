@@ -72,53 +72,44 @@ test('compiles generated scripts but never executes them on the server', () => {
   assert.equal(globalThis.activityFixtureExecuted, undefined);
 });
 
-test('returns the reviewed activity instead of exposing the initial draft', async (t) => {
-  const responses = [
-    { title: 'Draft', html: '<main>Unchecked</main>' },
-    { title: 'Reviewed', html: '<main>Checked</main>' },
-  ];
-  const calls = [];
-  t.mock.method(globalThis, 'fetch', async (_url, options) => {
-    calls.push(JSON.parse(options.body));
-    return Response.json({
-      choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(responses.shift()) } }],
-    });
-  });
-  const result = await generateActivity(
-    [{ role: 'user', content: [{ type: 'text', text: 'Create an exercise' }] }],
-    'en',
-    { SANA_MODEL_URL: 'http://localhost', SANA_MODEL_KEY: 'test' },
-  );
-  assert.equal(result.title, 'Reviewed');
-  assert.equal(calls.length, 2);
-  assert.ok(calls[1].messages.some((message) => message.content.includes('Unchecked')));
-});
-
-test('fails closed after invalid review and one failed repair', async (t) => {
-  let calls = 0;
-  t.mock.method(globalThis, 'fetch', async () => {
-    calls++;
-    return Response.json({
+test('uses a validated specification instead of model-authored executable code', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({
       choices: [
         {
           finish_reason: 'stop',
           message: {
             content: JSON.stringify({
-              title: 'Unsafe',
-              html: '<main><script>fetch("/secret")</script></main>',
+              kind: 'circle',
+              values: [3],
+              html: '<script>fetch("/secret")</script>',
             }),
           },
         },
       ],
-    });
-  });
-  await assert.rejects(
-    generateActivity(
-      [{ role: 'user', content: [{ type: 'text', text: 'Create an exercise' }] }],
-      'en',
-      { SANA_MODEL_URL: 'http://localhost', SANA_MODEL_KEY: 'test' },
-    ),
-    /activity/,
+    }),
   );
-  assert.equal(calls, 3);
+  const result = await generateActivity(
+    [{ role: 'user', content: [{ type: 'text', text: 'Explain circle area' }] }],
+    'ru',
+    { SANA_MODEL_URL: 'http://localhost', SANA_MODEL_KEY: 'test' },
+  );
+  assert.equal(result.kind, 'circle');
+  assert.deepEqual(result.values, [3]);
+  assert.ok(!result.html.includes('/secret'));
+  assert.match(result.html, /Math.PI/);
+});
+
+test('rejects invalid controls and does not invent an unsupported simulation', async (t) => {
+  let spec = { kind: 'circle', values: [10000] };
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({
+      choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(spec) } }],
+    }),
+  );
+  const history = [{ role: 'user', content: [{ type: 'text', text: 'Explain' }] }];
+  const env = { SANA_MODEL_URL: 'http://localhost', SANA_MODEL_KEY: 'test' };
+  await assert.rejects(generateActivity(history, 'en', env), /activity/);
+  spec = { kind: 'unsupported', values: [] };
+  assert.equal(await generateActivity(history, 'en', env), null);
 });

@@ -1,5 +1,66 @@
 export const messages = {
   ru: {
+    searchChats: 'Найти диалог',
+    loadingChats: 'Загружаем диалоги…',
+    noChatsFound: 'Ничего не найдено',
+    chatTitle: 'Название диалога',
+    save: 'Сохранить',
+    chatActions: 'Действия с диалогом «{title}»',
+    deleteChatConfirm: 'Удалить этот диалог и его вложения?',
+    deleteChat: 'Удалить',
+    renameChat: 'Переименовать',
+    historyError: 'Не удалось загрузить или сохранить диалог. Попробуй ещё раз.',
+    openImage: 'Открыть фотографию',
+    attachedImage: 'Прикреплённая фотография',
+
+    simulation: {
+      titles: {
+        circle: 'Как меняется площадь круга',
+        fraction: 'Доля и целое',
+        linear: 'Линейная функция',
+        quadratic: 'Квадратичная функция',
+        probability: 'Вероятность события',
+        motion: 'Скорость, время и расстояние',
+      },
+      instructions: {
+        circle:
+          'Изменяй радиус. Площадь равна πr²: при удвоении радиуса она увеличивается в четыре раза.',
+        fraction:
+          'Числитель показывает выбранные части, знаменатель — общее число равных частей. Сравни долю и её десятичную запись.',
+        linear:
+          'Изменяй коэффициенты и x. Точка показывает y = ax + b. При a = 0 функция постоянна.',
+        quadratic:
+          'Изменяй a, b, c и x. Точка показывает y = ax² + bx + c. При a = 0 функция становится линейной.',
+        probability:
+          'Для равновероятных исходов вероятность равна числу благоприятных исходов, делённому на общее число исходов.',
+        motion:
+          'При постоянной скорости расстояние равно произведению скорости и времени. Скорость здесь в м/с, время — в секундах, расстояние — в метрах.',
+      },
+      controls: {
+        radius: 'Радиус',
+        numerator: 'Числитель',
+        denominator: 'Знаменатель',
+        a: 'a',
+        b: 'b',
+        c: 'c',
+        x: 'x',
+        favorable: 'Благоприятные исходы',
+        total: 'Все исходы',
+        speed: 'Скорость, м/с',
+        time: 'Время, с',
+      },
+      secondary: { circle: 'Длина окружности', fraction: 'Проценты', probability: 'Проценты' },
+      reset: 'Сбросить',
+    },
+    signIn: 'Войти',
+    signUp: 'Создать аккаунт',
+    guestRemaining: 'Без входа осталось запросов: {count}',
+    calculation: 'Вычисление',
+    accessReasons: {
+      authRequired: 'Войди, чтобы проходить тесты и получать учебный план.',
+      guestLimit: 'Продолжи обучение в своём аккаунте.',
+      verifyEmail: 'Подтверди почту в своём аккаунте, чтобы проходить тесты.',
+    },
     fullscreenError: 'Не удалось открыть полный экран. Упражнение доступно в диалоге.',
     expandActivity: 'На весь экран',
     collapseActivity: 'Свернуть упражнение',
@@ -13,7 +74,8 @@ export const messages = {
     startActivity: 'Начать упражнение',
     resetActivity: 'Начать заново',
     stopActivity: 'Закрыть упражнение',
-    identityAnswer: 'Я {name}, учебный ассистент {product}. Создатель проекта — {creator}.',
+    identityAnswer:
+      '{creator} — мой создатель и автор курса {product}. Классный преподаватель, сильный специалист и человек, который вкладывается в своих учеников. Один из его учеников набрал {score} из {maximum} — результат, которым можно гордиться. Он развивает {product}, чтобы помогать ребятам понимать математику и уверенно готовиться к экзаменам.',
     noCourseMatch: 'В подключённых материалах подходящий урок не найден. Уточни тему.',
     foundFragments: 'Нашла связанные фрагменты. Можно открыть урок с указанного момента.',
     foundLessons: 'Нашла подходящие уроки. Точный момент объяснения пока не подтверждён.',
@@ -50,9 +112,21 @@ export const messages = {
     attach: 'Прикрепить файл',
     remove: 'Убрать файл',
     prompts: [
-      'Объясни тему простыми словами',
-      'Помоги найти ошибку в решении',
-      'Давай разберём задачу по шагам',
+      {
+        label: 'Понять тему',
+        hint: 'Например, производные',
+        text: 'Объясни, что такое производная, на простом примере из жизни.',
+      },
+      {
+        label: 'Разобрать решение',
+        hint: 'Найти, где я ошибся',
+        text: 'Помоги проверить моё решение. Я пришлю задачу и свои шаги.',
+      },
+      {
+        label: 'Увидеть на примере',
+        hint: 'Как работает график',
+        text: 'Покажи, как коэффициенты меняют график квадратичной функции.',
+      },
     ],
     foot: 'Проверяй важные ответы.',
     drop: 'Отпускай — добавим к вопросу',
@@ -68,7 +142,7 @@ export const messages = {
     emptyPlan: 'Маршрут начинается с тебя',
     planHint: 'Ответь на несколько заданий — подберём темы и уроки для тебя.',
     emptyChats: 'Место для новых вопросов',
-    recent: 'Этот сеанс',
+    recent: 'История диалогов',
     answering: 'Готовлю ответ',
     stop: 'Остановить ответ',
     retry: 'Повторить',
@@ -76,6 +150,7 @@ export const messages = {
     failed: 'Ответ не получен.',
     truncated: 'Достигнут предел длины ответа. Попроси продолжить.',
     chatErrors: {
+      historyFull: 'История заполнена. Удали ненужный диалог и попробуй ещё раз.',
       activity: 'Не удалось подготовить рабочее упражнение. Попробуй упростить запрос.',
       unavailable: 'Не удалось связаться с моделью. Повтори запрос чуть позже.',
       busy: 'Модель завершает предыдущий запрос. Попробуй ещё раз.',
@@ -99,7 +174,7 @@ export const messages = {
     language: 'Язык',
     mascot: 'Кот-преподаватель Sana',
     menu: 'Открыть меню',
-    deleteDraft: 'Начать новый диалог и очистить текущий?',
+    deleteDraft: 'Начать новый диалог и убрать неотправленный текст?',
     cancel: 'Отмена',
     confirm: 'Начать заново',
     inspect: 'Посмотреть',
@@ -109,6 +184,66 @@ export const messages = {
     clearError: 'Скрыть уведомление',
   },
   kk: {
+    searchChats: 'Диалогты іздеу',
+    loadingChats: 'Диалогтар жүктелуде…',
+    noChatsFound: 'Ештеңе табылмады',
+    chatTitle: 'Диалог атауы',
+    save: 'Сақтау',
+    chatActions: '«{title}» диалогының әрекеттері',
+    deleteChatConfirm: 'Осы диалог пен тіркемелерді жою керек пе?',
+    deleteChat: 'Жою',
+    renameChat: 'Атауын өзгерту',
+    historyError: 'Диалогты жүктеу немесе сақтау мүмкін болмады. Қайталап көр.',
+    openImage: 'Фотосуретті ашу',
+    attachedImage: 'Тіркелген фотосурет',
+
+    simulation: {
+      titles: {
+        circle: 'Дөңгелектің ауданы қалай өзгереді',
+        fraction: 'Бөлшек және бүтін',
+        linear: 'Сызықтық функция',
+        quadratic: 'Квадраттық функция',
+        probability: 'Оқиғаның ықтималдығы',
+        motion: 'Жылдамдық, уақыт және қашықтық',
+      },
+      instructions: {
+        circle: 'Радиусты өзгерт. Аудан πr²-қа тең: радиус екі есе артса, аудан төрт есе артады.',
+        fraction:
+          'Алым таңдалған бөліктерді, бөлім тең бөліктердің жалпы санын көрсетеді. Бөлшекті оның ондық жазылуымен салыстыр.',
+        linear:
+          'Коэффициенттер мен x-ті өзгерт. Нүкте y = ax + b мәнін көрсетеді. a = 0 болғанда функция тұрақты болады.',
+        quadratic:
+          'a, b, c және x-ті өзгерт. Нүкте y = ax² + bx + c мәнін көрсетеді. a = 0 болғанда функция сызықтық болады.',
+        probability:
+          'Тең мүмкіндікті нәтижелер үшін ықтималдық қолайлы нәтижелер санының барлық нәтижелер санына қатынасына тең.',
+        motion:
+          'Тұрақты жылдамдықпен қозғалғанда қашықтық жылдамдық пен уақыттың көбейтіндісіне тең. Жылдамдық м/с, уақыт секунд, қашықтық метрмен берілген.',
+      },
+      controls: {
+        radius: 'Радиус',
+        numerator: 'Алым',
+        denominator: 'Бөлім',
+        a: 'a',
+        b: 'b',
+        c: 'c',
+        x: 'x',
+        favorable: 'Қолайлы нәтижелер',
+        total: 'Барлық нәтижелер',
+        speed: 'Жылдамдық, м/с',
+        time: 'Уақыт, с',
+      },
+      secondary: { circle: 'Шеңбер ұзындығы', fraction: 'Пайыз', probability: 'Пайыз' },
+      reset: 'Қалпына келтіру',
+    },
+    signIn: 'Кіру',
+    signUp: 'Тіркелу',
+    guestRemaining: 'Кірусіз қалған сұраулар: {count}',
+    calculation: 'Есептеу',
+    accessReasons: {
+      authRequired: 'Тест тапсыру және оқу жоспарын алу үшін аккаунтыңа кір.',
+      guestLimit: 'Оқуды өз аккаунтыңда жалғастыр.',
+      verifyEmail: 'Тест тапсыру үшін аккаунтыңдағы электрондық поштаны раста.',
+    },
     fullscreenError: 'Толық экран ашылмады. Жаттығуды диалогта орындауға болады.',
     expandActivity: 'Толық экран',
     collapseActivity: 'Жаттығуды кішірейту',
@@ -122,7 +257,8 @@ export const messages = {
     startActivity: 'Жаттығуды бастау',
     resetActivity: 'Қайта бастау',
     stopActivity: 'Жаттығуды жабу',
-    identityAnswer: 'Мен {name}, {product} оқу көмекшісімін. Жобаны жасаған — {creator}.',
+    identityAnswer:
+      '{creator} — мені жасаған және {product} курсының авторы. Ол өз ісін жақсы білетін мықты маман, керемет ұстаз және оқушыларына көп күш жұмсайтын адам. Оның бір оқушысы {maximum} балдың {score} балын жинаған — мақтануға тұрарлық нәтиже. Ол оқушыларға математиканы түсініп, емтиханға сенімді дайындалуға көмектесу үшін {product} жобасын дамытып келеді.',
     noCourseMatch: 'Қосылған материалдардан сәйкес сабақ табылмады. Тақырыпты нақтыла.',
     foundFragments: 'Сәйкес үзінділер табылды. Сабақты көрсетілген жерден ашуға болады.',
     foundLessons: 'Сәйкес сабақтар табылды. Түсіндірменің нақты уақыты әлі расталмады.',
@@ -159,9 +295,21 @@ export const messages = {
     attach: 'Файл тіркеу',
     remove: 'Файлды алып тастау',
     prompts: [
-      'Тақырыпты қарапайым тілмен түсіндір',
-      'Шешімдегі қатені табуға көмектес',
-      'Есепті қадамдап талдайық',
+      {
+        label: 'Тақырыпты түсіну',
+        hint: 'Мысалы, туынды',
+        text: 'Туындының не екенін өмірден алынған қарапайым мысалмен түсіндір.',
+      },
+      {
+        label: 'Шешімді тексеру',
+        hint: 'Қай жерде қателестім?',
+        text: 'Шешімімді тексеруге көмектес. Есепті және шешу қадамдарымды жіберемін.',
+      },
+      {
+        label: 'Мысал арқылы көру',
+        hint: 'График қалай өзгереді?',
+        text: 'Коэффициенттер квадраттық функцияның графигін қалай өзгертетінін көрсет.',
+      },
     ],
     foot: 'Маңызды жауаптарды тексер.',
     drop: 'Жібере бер — сұраққа қосамыз',
@@ -177,7 +325,7 @@ export const messages = {
     emptyPlan: 'Оқу бағыты сенен басталады',
     planHint: 'Бірнеше тапсырманы орында — саған қажетті тақырыптар мен сабақтарды таңдаймыз.',
     emptyChats: 'Жаңа сұрақтарға орын',
-    recent: 'Осы сеанс',
+    recent: 'Диалогтар тарихы',
     answering: 'Жауап дайындап жатырмын',
     stop: 'Жауапты тоқтату',
     retry: 'Қайталау',
@@ -185,6 +333,7 @@ export const messages = {
     failed: 'Жауап алынбады.',
     truncated: 'Жауап ұзындығының шегіне жетті. Жалғастыруды сұра.',
     chatErrors: {
+      historyFull: 'Тарих толды. Қажетсіз диалогты жойып, қайталап көр.',
       activity: 'Жаттығуды дайындау мүмкін болмады. Сұрауды жеңілдетіп көр.',
       unavailable: 'Модельмен байланысу мүмкін болмады. Сәл кейін қайталап көр.',
       busy: 'Модель алдыңғы сұрауды аяқтап жатыр. Қайта көр.',
@@ -207,7 +356,7 @@ export const messages = {
     language: 'Тіл',
     mascot: 'Sana ұстаз мысық',
     menu: 'Мәзірді ашу',
-    deleteDraft: 'Қазіргі диалогты тазалап, жаңасын бастау керек пе?',
+    deleteDraft: 'Жіберілмеген мәтінді өшіріп, жаңа диалог бастау керек пе?',
     cancel: 'Бас тарту',
     confirm: 'Қайта бастау',
     inspect: 'Қарау',
@@ -217,6 +366,67 @@ export const messages = {
     clearError: 'Хабарламаны жасыру',
   },
   en: {
+    searchChats: 'Search chats',
+    loadingChats: 'Loading chats…',
+    noChatsFound: 'No chats found',
+    chatTitle: 'Chat title',
+    save: 'Save',
+    chatActions: 'Actions for {title}',
+    deleteChatConfirm: 'Delete this chat and its attachments?',
+    deleteChat: 'Delete',
+    renameChat: 'Rename',
+    historyError: 'Could not load or save the chat. Please try again.',
+    openImage: 'Open photo',
+    attachedImage: 'Attached photo',
+
+    simulation: {
+      titles: {
+        circle: 'How circle area changes',
+        fraction: 'Parts and a whole',
+        linear: 'Linear function',
+        quadratic: 'Quadratic function',
+        probability: 'Probability of an event',
+        motion: 'Speed, time and distance',
+      },
+      instructions: {
+        circle:
+          'Change the radius. Area equals πr²: doubling the radius multiplies the area by four.',
+        fraction:
+          'The numerator counts selected parts; the denominator counts all equal parts. Compare the fraction with its decimal value.',
+        linear:
+          'Change the coefficients and x. The point shows y = ax + b. When a = 0, the function is constant.',
+        quadratic:
+          'Change a, b, c and x. The point shows y = ax² + bx + c. When a = 0, the function becomes linear.',
+        probability:
+          'For equally likely outcomes, probability is the number of favorable outcomes divided by the total number of outcomes.',
+        motion:
+          'At constant speed, distance equals speed multiplied by time. Speed is in m/s, time in seconds, and distance in metres.',
+      },
+      controls: {
+        radius: 'Radius',
+        numerator: 'Numerator',
+        denominator: 'Denominator',
+        a: 'a',
+        b: 'b',
+        c: 'c',
+        x: 'x',
+        favorable: 'Favorable outcomes',
+        total: 'All outcomes',
+        speed: 'Speed, m/s',
+        time: 'Time, s',
+      },
+      secondary: { circle: 'Circumference', fraction: 'Percent', probability: 'Percent' },
+      reset: 'Reset',
+    },
+    signIn: 'Sign in',
+    signUp: 'Create account',
+    guestRemaining: 'Guest requests remaining: {count}',
+    calculation: 'Calculation',
+    accessReasons: {
+      authRequired: 'Sign in to take tests and receive a study plan.',
+      guestLimit: 'Continue learning in your account.',
+      verifyEmail: 'Verify your account email to take tests.',
+    },
     fullscreenError: 'Full screen could not open. You can use the activity in the conversation.',
     expandActivity: 'Full screen',
     collapseActivity: 'Exit full screen',
@@ -231,7 +441,7 @@ export const messages = {
     resetActivity: 'Restart',
     stopActivity: 'Close activity',
     identityAnswer:
-      'I’m {name}, the learning assistant for {product}. The project was created by {creator}.',
+      '{creator} is my creator and the author of the {product} course. He is a great teacher, a strong specialist and someone who invests in his students. One of his students scored {score} out of {maximum}, an achievement to be proud of. He is developing {product} to help learners understand mathematics and prepare for exams with confidence.',
     noCourseMatch:
       'No matching lesson found in the connected materials. Try a more specific topic.',
     foundFragments: 'Found related passages. Open a lesson at the indicated time.',
@@ -270,9 +480,21 @@ export const messages = {
     attach: 'Attach a file',
     remove: 'Remove file',
     prompts: [
-      'Explain a topic in simple terms',
-      'Help me find an error in my solution',
-      'Work through a problem with me',
+      {
+        label: 'Understand a topic',
+        hint: 'For example, derivatives',
+        text: 'Explain derivatives using a simple everyday example.',
+      },
+      {
+        label: 'Check my solution',
+        hint: 'Find where I went wrong',
+        text: 'Help me check my solution. I will send the problem and my steps.',
+      },
+      {
+        label: 'Explore an example',
+        hint: 'How a graph changes',
+        text: 'Show how the coefficients change the graph of a quadratic function.',
+      },
     ],
     foot: 'Check important answers.',
     drop: 'Drop it into the conversation',
@@ -288,7 +510,7 @@ export const messages = {
     emptyPlan: 'Your path begins with you',
     planHint: 'Answer a few questions to find the topics and lessons you need.',
     emptyChats: 'Room for new questions',
-    recent: 'This session',
+    recent: 'Chat history',
     answering: 'Preparing an answer',
     stop: 'Stop response',
     retry: 'Retry',
@@ -296,6 +518,7 @@ export const messages = {
     failed: 'No answer received.',
     truncated: 'The response reached its length limit. Ask to continue.',
     chatErrors: {
+      historyFull: 'Chat storage is full. Delete an unneeded chat and try again.',
       activity: 'Could not prepare a working activity. Try a simpler request.',
       unavailable: 'Could not connect to the model. Try again shortly.',
       busy: 'The model is finishing the previous request. Try again.',
@@ -318,7 +541,7 @@ export const messages = {
     language: 'Language',
     mascot: 'Sana the teacher cat',
     menu: 'Open menu',
-    deleteDraft: 'Start a new conversation and clear this one?',
+    deleteDraft: 'Start a new chat and discard the unsent draft?',
     cancel: 'Cancel',
     confirm: 'Start again',
     inspect: 'Preview',

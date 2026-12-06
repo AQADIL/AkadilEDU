@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -12,12 +12,15 @@ export function getSession(req, res, env) {
     cookie && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(cookie)
       ? cookie
       : randomUUID();
-  const file = path.join(env.SANA_SESSION_DIR, `${id}.json`);
-  if (cookie !== id)
+  const account = req.sanaUser?.uid && createHash('sha256').update(req.sanaUser.uid).digest('hex');
+  const file = path.join(env.SANA_SESSION_DIR, account ? `user-${account}.json` : `${id}.json`);
+  if (cookie !== id) {
+    req.headers.cookie = `sana_session=${id}`;
     res.setHeader(
       'Set-Cookie',
       `sana_session=${id}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=2592000`,
     );
+  }
   const state = existsSync(file)
     ? JSON.parse(readFileSync(file, 'utf8'))
     : { attempts: [], diagnostic: null };
