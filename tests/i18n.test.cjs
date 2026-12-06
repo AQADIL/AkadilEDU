@@ -12,6 +12,15 @@ const declaration = ast.program.body.find(
   (node) => node.type === 'VariableDeclaration' && node.declarations[0].id.name === 'resources',
 ).declarations[0].init;
 const resources = vm.runInNewContext(`(${source.slice(declaration.start, declaration.end)})`);
+for (const node of ast.program.body) {
+  if (
+    node.type === 'IfStatement' &&
+    source.slice(node.test.start, node.test.end) === 'import.meta.env.DEV'
+  ) {
+    const statement = source.slice(node.start, node.end).replaceAll('import.meta.env.DEV', 'true');
+    vm.runInNewContext(statement, { resources });
+  }
+}
 const keys = Object.keys(resources.en.translation);
 
 test('all languages contain the same non-empty messages and interpolation fields', () => {

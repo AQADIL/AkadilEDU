@@ -11,6 +11,7 @@ import {
   Users,
   AlertTriangle,
   FileText,
+  Bot,
   X,
 } from 'lucide-react';
 import { auth } from '../firebase/config';
@@ -58,6 +59,7 @@ export default function Sidebar({ isOpen, onClose }) {
     { icon: BookOpen, label: t('sidebar.courses'), path: '/courses' },
     { icon: Library, label: t('sidebar.myCourses'), path: '/my-courses' },
     { icon: ClipboardList, label: t('sidebar.testUBT'), path: '/test-ubt' },
+    ...(import.meta.env.DEV ? [{ icon: Bot, label: t('sidebar.sanaAI'), path: '/sana' }] : []),
   ];
 
   const adminMenuItems = [

@@ -25,6 +25,7 @@ const MyCourses = lazy(() => import('./pages/MyCourses'));
 const TestUBT = lazy(() => import('./pages/TestUBT'));
 const AuthAction = lazy(() => import('./pages/AuthAction'));
 const NotFound = lazy(() => import('./pages/NotFound'));
+const SanaLocal = import.meta.env.DEV ? lazy(() => import('./pages/SanaLocal')) : null;
 
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
 const UsersManagement = lazy(() => import('./pages/admin/UsersManagement'));
@@ -221,6 +222,7 @@ function App() {
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
               <Suspense fallback={<AppLoader text={i18n.t('ui.loadingPage')} fullScreen={false} />}>
                 <Routes>
+                  {import.meta.env.DEV && <Route path="/sana" element={<SanaLocal />} />}
                   <Route path="/" element={<Home user={user} />} />
                   <Route path="/login" element={user ? <Navigate to="/" /> : <Login />} />
                   <Route path="/signup" element={user ? <Navigate to="/" /> : <Signup />} />

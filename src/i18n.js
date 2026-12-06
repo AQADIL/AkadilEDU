@@ -3379,6 +3379,31 @@ const resources = {
   },
 };
 
+if (import.meta.env.DEV) {
+  const sana = {
+    kk: {
+      'sidebar.sanaAI': 'Sana AI',
+      'sana.opening': 'Sana ашылып жатыр…',
+      'sana.connectionError': 'Sana-ға қосылу мүмкін болмады.',
+      'sana.retry': 'Қайта қосылу',
+    },
+    ru: {
+      'sidebar.sanaAI': 'Sana AI',
+      'sana.opening': 'Открываем Sana…',
+      'sana.connectionError': 'Не удалось подключиться к Sana.',
+      'sana.retry': 'Подключиться снова',
+    },
+    en: {
+      'sidebar.sanaAI': 'Sana AI',
+      'sana.opening': 'Opening Sana…',
+      'sana.connectionError': 'Could not connect to Sana.',
+      'sana.retry': 'Reconnect',
+    },
+  };
+  for (const language of Object.keys(sana))
+    Object.assign(resources[language].translation, sana[language]);
+}
+
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
