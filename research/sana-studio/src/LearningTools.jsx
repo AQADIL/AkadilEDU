@@ -105,7 +105,18 @@ export default function LearningTools({ meta, t, disabled, onAnswer, onPractice 
       {meta.calculation && (
         <section className="answer-feedback">
           <strong>{t.calculation}</strong>
-          <ChatResponse text={`$$${calculatedExpression}$$`} />
+          {calculation.steps?.length ? (
+            <ol className="calculation-steps">
+              {calculation.steps.map((step, index) => (
+                <li key={index}>
+                  <span>{t.mathSteps[step.label]}</span>
+                  <ChatResponse text={`$$${step.latex}$$`} />
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <ChatResponse text={`$$${calculatedExpression}$$`} />
+          )}
         </section>
       )}
       {meta.activity && <ActivityPreview activity={meta.activity} t={t} />}

@@ -32,7 +32,10 @@ export function identityIntent(text) {
     /^(?:кто такой|расскажи (?:о|про)|who is|tell me about).{0,35}(?:Akadil|Акадил|Ақәділ|ALish|Әліш)/iu.test(
       text,
     ) ||
-    /^(?:Akadil ALish|Акадил|Әліш Ақәділ)[?.!\s]*$/iu.test(text)
+    /^(?:Akadil ALish|Акадил|Әліш Ақәділ)[?.!\s]*$/iu.test(text) ||
+    /^(?:Akadil ALish|Әліш Ақәділ|Акадил|Ақәділ)\s+туралы\s+(?:айтып бер|мәлімет бер|не білесің)/iu.test(
+      text,
+    )
   );
 }
 
@@ -137,7 +140,7 @@ ${JSON.stringify(context)}`;
 export async function prepareAssistant(req, res, body, history, env, signal) {
   const catalog = loadCatalog(env);
   const session = getSession(req, res, env);
-  const summary = catalogSummary(catalog);
+  const summary = catalogSummary(catalog, env);
   if (typeof body.practiceLessonId === 'string') {
     requireLearner(req);
     const diagnostic = beginDiagnostic(session, catalog, '', body.practiceLessonId);
@@ -200,6 +203,7 @@ export async function prepareAssistant(req, res, body, history, env, signal) {
     if (calculation) {
       context.calculation = calculation;
       event.calculation = calculation;
+      return { direct: true, event, context };
     }
   }
   if (route.action === 'identity')
@@ -252,7 +256,7 @@ export function assistantState(req, res, env) {
   const question =
     diagnostic && catalog.questions.find((item) => item.id === diagnostic.ids[diagnostic.index]);
   return {
-    catalog: catalogSummary(catalog),
+    catalog: catalogSummary(catalog, env),
     plan: req.sanaUser ? session.state.plan || null : null,
     diagnostic: req.sanaUser && question ? visibleQuestion(question, diagnostic, catalog) : null,
   };

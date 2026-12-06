@@ -16,8 +16,8 @@ function overview(state) {
   return {
     activeId: state.activeId || null,
     chats: state.chats
-      .map(({ id, title, updatedAt }) => ({ id, title, updatedAt }))
-      .sort((a, b) => b.updatedAt - a.updatedAt),
+      .map(({ id, title, updatedAt, pinned }) => ({ id, title, updatedAt, pinned: !!pinned }))
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt),
   };
 }
 
@@ -42,6 +42,10 @@ export function manageConversations(req, res, env, body) {
       if (!chat || typeof body.title !== 'string' || !body.title.trim() || body.title.length > 100)
         throw new Error('request');
       chat.title = body.title.trim();
+      break;
+    case 'pin':
+      if (!chat) throw new Error('request');
+      chat.pinned = !chat.pinned;
       break;
     case 'delete':
       if (!chat) throw new Error('request');

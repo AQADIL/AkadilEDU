@@ -92,3 +92,16 @@ test('retries replace a turn and malformed IDs or rename values never change sto
   assert.equal(result.chat.turns.length, 1);
   assert.equal(result.chat.turns[0].answer, 'Full');
 });
+
+test('pinning survives reload and keeps a conversation above newer chats', (t) => {
+  const { req, res, env, body, content } = fixture(t);
+  beginTurn(req, res, env, body, content).save('Answer', null, 'complete');
+  const second = { ...body, chatId: randomUUID(), turnId: randomUUID() };
+  beginTurn(req, res, env, second, content).save('Second answer', null, 'complete');
+  manageConversations(req, res, env, { action: 'pin', id: body.chatId });
+  let result = manageConversations(req, res, env, { action: 'list' });
+  assert.equal(result.chats[0].id, body.chatId);
+  assert.equal(result.chats[0].pinned, true);
+  result = manageConversations(req, res, env, { action: 'pin', id: body.chatId });
+  assert.equal(result.chats.find((chat) => chat.id === body.chatId).pinned, false);
+});

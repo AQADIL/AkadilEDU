@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowUp,
+  ArrowDown,
+  Copy,
+  Check,
   ArrowUpRight,
   BookOpen,
   ScanLine,
@@ -26,7 +29,7 @@ import ConversationList from './ConversationList';
 import ComposerEdge from './ComposerEdge';
 import ChatResponse from './ChatResponse';
 import LearningTools, { StudyPlan } from './LearningTools';
-import { prepareContent, streamReply } from './chat';
+import { prepareContent, streamReply, conversationContext } from './chat';
 import './style.css';
 
 export default function Studio() {
@@ -48,6 +51,16 @@ export default function Studio() {
   const [chats, setChats] = useState([]);
   const [chatId, setChatId] = useState(() => crypto.randomUUID());
   const [historyReady, setHistoryReady] = useState(false);
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const [copiedTurn, setCopiedTurn] = useState(null);
+  const [showLatest, setShowLatest] = useState(false);
+  const completion = useRef(Promise.resolve());
+  const historyRequest = useRef(null);
+  const drafts = useRef(new Map());
+  const rail = useRef(null);
+  const menuButton = useRef(null);
+  const transcript = useRef(null);
+  const copyTimer = useRef(null);
   const [historyBusy, setHistoryBusy] = useState(false);
   const historyOwner = useRef(undefined);
   const [busy, setBusy] = useState(false);
@@ -80,6 +93,10 @@ export default function Studio() {
       if (event.data?.type === 'sana:auth') {
         if (account.current !== event.data.uid) {
           request.current?.abort();
+          historyRequest.current?.abort();
+          drafts.current.clear();
+          setMenu(false);
+          setCopiedTurn(null);
           setTurns([]);
           setChats([]);
           setHistoryReady(false);
@@ -133,7 +150,7 @@ export default function Studio() {
         if (!controller.signal.aborted) setStateError(true);
       });
     return () => controller.abort();
-  }, [token]);
+  }, [token, historyVersion]);
 
   useEffect(() => {
     if (token === undefined || !access || historyOwner.current === account.current) return;
@@ -152,6 +169,7 @@ export default function Studio() {
         return response.json();
       })
       .then((data) => {
+        if (controller.signal.aborted) return;
         historyOwner.current = account.current;
         setChats(data.chats);
         setChatId(data.activeId || crypto.randomUUID());
@@ -166,17 +184,29 @@ export default function Studio() {
       .catch(() => {
         if (!controller.signal.aborted) {
           setError(messages[lang].historyError);
-          setHistoryReady(true);
+          setHistoryReady(false);
         }
       });
     return () => controller.abort();
-  }, [token, lang, access]);
+  }, [token, lang, access, historyVersion]);
 
   async function historyAction(action, id, title) {
-    if (request.current || historyBusy) return false;
+    if (action === 'open' && id === chatId) {
+      setMenu(false);
+      setPanel(null);
+      return true;
+    }
+    if (historyRequest.current || token === undefined) return false;
+    const controller = new AbortController();
+    historyRequest.current = controller;
     const owner = account.current;
     setHistoryBusy(true);
     try {
+      if (request.current && ['open', 'new', 'delete'].includes(action)) {
+        request.current.abort();
+        await completion.current;
+      }
+      controller.signal.throwIfAborted();
       const response = await fetch('/api/conversations', {
         method: 'POST',
         headers: {
@@ -184,14 +214,22 @@ export default function Studio() {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ action, id, title }),
+        signal: controller.signal,
       });
       if (!response.ok) throw new Error('history');
       const data = await response.json();
-      if (owner !== account.current) return false;
+      if (owner !== account.current || controller.signal.aborted) return false;
       setChats(data.chats);
       if (action === 'open' || action === 'new' || (action === 'delete' && id === chatId)) {
-        reset();
-        setChatId(data.activeId || crypto.randomUUID());
+        if (action === 'open') drafts.current.set(chatId, { text: draft, files });
+        else drafts.current.delete(action === 'delete' ? id : chatId);
+        reset(action === 'open');
+        const nextId = data.activeId || crypto.randomUUID();
+        const nextDraft = drafts.current.get(nextId);
+        setDraft(nextDraft?.text || '');
+        setFiles(nextDraft?.files || []);
+        setChatId(nextId);
+        setShowLatest(false);
         setTurns(
           (data.chat?.turns || []).map((turn) => ({
             ...turn,
@@ -201,10 +239,13 @@ export default function Studio() {
       }
       return true;
     } catch {
-      setError(t.historyError);
+      if (!controller.signal.aborted && owner === account.current) setError(t.historyError);
       return false;
     } finally {
-      setHistoryBusy(false);
+      if (historyRequest.current === controller) {
+        historyRequest.current = null;
+        setHistoryBusy(false);
+      }
     }
   }
 
@@ -212,11 +253,19 @@ export default function Studio() {
     document.documentElement.lang = lang;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   }, [lang, dark]);
-  useEffect(() => () => clearTimeout(typingTimer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(typingTimer.current);
+      clearTimeout(copyTimer.current);
+      historyRequest.current?.abort();
+    },
+    [],
+  );
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);
   useEffect(() => {
     const key = (event) => {
+      if (event.defaultPrevented) return;
       if (event.key === 'Escape') {
         if (uploadOpen) attachButton.current?.focus();
         setUploadOpen(false);
@@ -255,6 +304,62 @@ export default function Studio() {
       window.removeEventListener('blur', cancelDrag);
     };
   }, []);
+
+  useEffect(() => {
+    if (!menu) return;
+    const previous = document.activeElement;
+    const node = rail.current;
+    const target =
+      node?.querySelector('.history-open[aria-current="page"]') || node?.querySelector('.new-chat');
+    target?.focus();
+    const trap = (event) => {
+      if (event.key !== 'Tab' || (!embedded && window.innerWidth > 760)) return;
+      const focusable = Array.from(
+        node.querySelectorAll('button:not(:disabled), input, a[href]'),
+      ).filter((item) => item.getClientRects().length);
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    node?.addEventListener('keydown', trap);
+    return () => {
+      node?.removeEventListener('keydown', trap);
+      previous?.focus();
+    };
+  }, [menu, embedded]);
+
+  async function copyAnswer(turn) {
+    const calculation = turn.meta?.calculation;
+    const text =
+      turn.answer ||
+      (calculation
+        ? calculation.steps
+            ?.map((step) => `${t.mathSteps[step.label]}\n${step.latex}`)
+            .join('\n\n') || `${calculation.input} = ${calculation.latex}`
+        : '');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedTurn(turn.id);
+      clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopiedTurn(null), 1800);
+    } catch {
+      setError(t.copyError);
+    }
+  }
+
+  function scrollLatest() {
+    transcript.current?.scrollTo({
+      top: transcript.current.scrollHeight,
+      behavior: reduced ? 'instant' : 'smooth',
+    });
+    setShowLatest(false);
+  }
 
   function attach(incoming) {
     if (request.current) return;
@@ -299,15 +404,16 @@ export default function Studio() {
     }
     setFiles((current) => current.filter((x) => x.id !== id));
   }
-  function reset() {
+  function reset(keepFiles = false) {
     request.current?.abort();
     request.current = null;
     setBusy(false);
     setTurns([]);
-    files.forEach((file) => {
-      URL.revokeObjectURL(file.url);
-      urls.current.delete(file.url);
-    });
+    if (!keepFiles)
+      files.forEach((file) => {
+        URL.revokeObjectURL(file.url);
+        urls.current.delete(file.url);
+      });
     setFiles([]);
     setUploadOpen(false);
     setDraft('');
@@ -324,6 +430,10 @@ export default function Studio() {
     }
     if (request.current || (!retryId && !message && !draft.trim() && !files.length)) return;
     const controller = new AbortController();
+    let finish;
+    completion.current = new Promise((resolve) => {
+      finish = resolve;
+    });
     const requestAccount = account.current;
     request.current = controller;
     setBusy(true);
@@ -337,36 +447,7 @@ export default function Studio() {
       const content =
         existing?.content || (await prepareContent(question, files, controller.signal));
       controller.signal.throwIfAborted();
-      const history = turns
-        .filter(
-          (turn) =>
-            turn.id !== id &&
-            (turn.answer.trim() || turn.meta) &&
-            ['complete', 'truncated', 'stopped'].includes(turn.status),
-        )
-        .slice(-3)
-        .flatMap((turn) => [
-          { role: 'user', content: turn.content },
-          {
-            role: 'assistant',
-            content: [
-              {
-                type: 'text',
-                text:
-                  turn.answer ||
-                  JSON.stringify(
-                    turn.meta?.activity
-                      ? {
-                          action: 'interactive',
-                          title: turn.meta.activity.title,
-                          html: turn.meta.activity.html.slice(0, 8000),
-                        }
-                      : turn.meta,
-                  ),
-              },
-            ],
-          },
-        ]);
+      const history = conversationContext(turns, content, id);
       if (existing)
         setTurns((current) =>
           current.map((turn) =>
@@ -388,6 +469,7 @@ export default function Studio() {
           },
         ]);
         setDraft('');
+        drafts.current.delete(chatId);
         files.forEach((file) => {
           URL.revokeObjectURL(file.url);
           urls.current.delete(file.url);
@@ -422,6 +504,7 @@ export default function Studio() {
           );
         },
         (meta) => {
+          if (controller.signal.aborted || requestAccount !== account.current) return;
           if (meta.access) setAccess(meta.access);
           setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, meta } : turn)));
           if (meta.plan) setLearning((current) => ({ ...current, plan: meta.plan }));
@@ -446,6 +529,7 @@ export default function Studio() {
         else setError(t.chatErrors[cause.message] || t.chatErrors.unavailable);
       }
     } finally {
+      finish();
       if (request.current === controller) {
         request.current = null;
         setBusy(false);
@@ -459,7 +543,7 @@ export default function Studio() {
         })
           .then((response) => (response.ok ? response.json() : Promise.reject()))
           .then((data) => {
-            if (account.current === requestAccount) setChats(data.chats);
+            if (account.current === requestAccount && !historyRequest.current) setChats(data.chats);
           })
           .catch(() => {
             if (account.current === requestAccount) setError(t.historyError);
@@ -498,10 +582,28 @@ export default function Studio() {
   return (
     <MotionConfig reducedMotion="user" transition={animation}>
       <div className={`studio ${embedded ? 'embedded' : ''}`}>
-        {menu && (
-          <button className="nav-scrim" aria-label={t.close} onClick={() => setMenu(false)} />
-        )}
-        <aside className={`rail ${menu ? 'mobile-open' : ''}`}>
+        <AnimatePresence>
+          {menu && (
+            <motion.button
+              key="scrim"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="nav-scrim"
+              aria-label={t.close}
+              onClick={() => setMenu(false)}
+            />
+          )}
+        </AnimatePresence>
+        <aside ref={rail} className={`rail ${menu ? 'mobile-open' : ''}`} aria-label={t.recent}>
+          <button
+            className="icon-button rail-close"
+            aria-label={t.close}
+            onClick={() => setMenu(false)}
+          >
+            <X size={18} />
+          </button>
           <a
             className="brand"
             aria-label={t.brand}
@@ -517,7 +619,7 @@ export default function Studio() {
           </a>
           <button
             className="new-chat"
-            disabled={busy || historyBusy || !historyReady}
+            disabled={historyBusy || !historyReady}
             onClick={() => (draft || files.length ? setConfirm(true) : historyAction('new'))}
           >
             <Plus size={18} />
@@ -546,7 +648,7 @@ export default function Studio() {
           <ConversationList
             chats={chats}
             activeId={chatId}
-            disabled={busy || historyBusy}
+            disabled={historyBusy}
             loading={!historyReady}
             onAction={historyAction}
             t={t}
@@ -557,6 +659,7 @@ export default function Studio() {
           <header>
             <div className="header-left">
               <button
+                ref={menuButton}
                 className="icon-button mobile-menu"
                 onClick={() => setMenu(!menu)}
                 aria-label={t.recent}
@@ -578,7 +681,7 @@ export default function Studio() {
                 <button
                   className="icon-button"
                   aria-label={t.newChat}
-                  disabled={busy || historyBusy || !historyReady}
+                  disabled={historyBusy || !historyReady}
                   onClick={() => (draft || files.length ? setConfirm(true) : historyAction('new'))}
                 >
                   <Plus size={19} />
@@ -668,9 +771,24 @@ export default function Studio() {
                 </motion.section>
               )}
               {turns.length > 0 && (
-                <section className="chat-transcript" aria-label={t.chat}>
+                <motion.section
+                  key={chatId}
+                  ref={transcript}
+                  className="chat-transcript"
+                  aria-label={t.chat}
+                  initial={{ opacity: reduced ? 1 : 0.6 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.18 }}
+                  onScroll={(event) => {
+                    const node = event.currentTarget;
+                    setShowLatest(node.scrollHeight - node.scrollTop - node.clientHeight > 180);
+                  }}
+                >
                   {turns.map((turn, index) => (
-                    <article
+                    <motion.article
+                      initial={{ opacity: reduced ? 1 : 0.5, y: reduced ? 0 : 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.18 }}
                       className="chat-turn"
                       key={turn.id}
                       ref={index === turns.length - 1 ? latest : null}
@@ -737,6 +855,17 @@ export default function Studio() {
                               )
                             }
                           />
+                          {turn.status === 'complete' &&
+                            (turn.answer || turn.meta?.calculation) && (
+                              <button
+                                className="copy-answer"
+                                onClick={() => copyAnswer(turn)}
+                                aria-label={copiedTurn === turn.id ? t.copied : t.copyAnswer}
+                              >
+                                {copiedTurn === turn.id ? <Check size={15} /> : <Copy size={15} />}
+                                <span>{copiedTurn === turn.id ? t.copied : t.copyAnswer}</span>
+                              </button>
+                            )}
                           {['stopped', 'truncated', 'failed'].includes(turn.status) && (
                             <p className="answer-status">{t[turn.status]}</p>
                           )}
@@ -748,11 +877,41 @@ export default function Studio() {
                           )}
                         </div>
                       </div>
-                    </article>
+                    </motion.article>
                   ))}
-                </section>
+                </motion.section>
               )}
               <div className="composer-zone">
+                <AnimatePresence>
+                  {showLatest && turns.length > 0 && (
+                    <motion.button
+                      key="latest"
+                      className="latest-answer"
+                      initial={{ opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      onClick={scrollLatest}
+                    >
+                      <ArrowDown size={16} />
+                      {t.latestAnswer}
+                    </motion.button>
+                  )}
+                </AnimatePresence>
+                {(!historyReady || stateError) && (
+                  <div className="history-recovery" role="status">
+                    <span>{stateError ? t.historyError : t.loadingChats}</span>
+                    <button
+                      onClick={() => {
+                        historyOwner.current = undefined;
+                        setStateError(false);
+                        setHistoryVersion((value) => value + 1);
+                      }}
+                    >
+                      {t.retry}
+                    </button>
+                  </div>
+                )}
+
                 {(loginReason || (!access?.authenticated && access?.remaining === 0)) && (
                   <div className="auth-prompt" role="status">
                     <p>{t.accessReasons[loginReason || 'guestLimit']}</p>
@@ -975,10 +1134,16 @@ export default function Studio() {
                     {panel === 'materials' ? (
                       <>
                         {learning?.catalog?.courses.map((course) => (
-                          <div className="catalog-row" key={course.id}>
+                          <a
+                            className="catalog-row"
+                            key={course.id}
+                            href={course.href || undefined}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
                             <strong>{course.title}</strong>
                             <small>{t.lessonCount.replace('{count}', course.lessons)}</small>
-                          </div>
+                          </a>
                         ))}
                         {stateError && <p className="learning-caption">{t.catalogError}</p>}
                         {files.map((file) => (

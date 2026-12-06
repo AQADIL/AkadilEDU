@@ -15,7 +15,7 @@ def bounded(value):
     return value
 
 
-def expression(text, variable):
+def expression(text, variable, evaluate=True):
     if not isinstance(text, str) or not text or len(text) > 300:
         raise ValueError("expression")
     tree = ast.parse(text, mode="eval")
@@ -34,33 +34,88 @@ def expression(text, variable):
                 return {"pi": s.pi, "E": s.E}[node.id]
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
             value = visit(node.operand)
-            return -value if isinstance(node.op, ast.USub) else value
+            return s.Mul(-1, value, evaluate=evaluate) if isinstance(node.op, ast.USub) else value
         if isinstance(node, ast.BinOp):
             left, right = visit(node.left), visit(node.right)
             if isinstance(node.op, ast.Add):
-                return bounded(left + right)
+                return bounded(s.Add(left, right, evaluate=evaluate))
             if isinstance(node.op, ast.Sub):
-                return bounded(left - right)
+                return bounded(s.Add(left, s.Mul(-1, right, evaluate=evaluate), evaluate=evaluate))
             if isinstance(node.op, ast.Mult):
-                return bounded(left * right)
+                return bounded(s.Mul(left, right, evaluate=evaluate))
             if isinstance(node.op, ast.Div):
                 if right == 0:
                     raise ValueError("division_by_zero")
-                return bounded(left / right)
+                return bounded(s.Mul(left, s.Pow(right, -1, evaluate=evaluate), evaluate=evaluate))
             if isinstance(node.op, ast.Pow):
                 if not right.is_number or not right.is_real or abs(float(right)) > 12:
                     raise ValueError("exponent")
-                return bounded(left ** right)
+                return bounded(s.Pow(left, right, evaluate=evaluate))
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in FUNCTIONS:
             if node.keywords or len(node.args) != 1:
                 raise ValueError("arguments")
             argument = visit(node.args[0])
             if node.func.id == "exp" and argument.is_number and abs(float(argument)) > 100:
                 raise ValueError("complexity")
-            return bounded(FUNCTIONS[node.func.id](argument))
+            return bounded(FUNCTIONS[node.func.id](argument, evaluate=evaluate))
         raise ValueError("unsupported")
 
     return visit(tree.body)
+
+
+def derivation(payload, value, result, symbol):
+    source = payload["expression"]
+    operation = payload["operation"]
+    original = s.latex(expression(source, str(symbol), evaluate=False))
+    steps = []
+    if operation == "evaluate":
+        root = ast.parse(source, mode="eval").body
+        if isinstance(root, ast.BinOp) and isinstance(root.op, (ast.Add, ast.Sub)):
+            left = expression(ast.unparse(root.left), str(symbol))
+            right = expression(ast.unparse(root.right), str(symbol))
+            if left.is_Rational and right.is_Rational and (left.q > 1 or right.q > 1):
+                denominator = s.ilcm(left.q, right.q)
+                sign = -1 if isinstance(root.op, ast.Sub) else 1
+                numerator = s.Add(left.p * (denominator // left.q), sign * right.p * (denominator // right.q), evaluate=False)
+                converted = s.Mul(numerator, s.Pow(denominator, -1, evaluate=False), evaluate=False)
+                steps.append({"label": "commonDenominator", "latex": f"D = {denominator}"})
+                steps.append({"label": "combineFractions", "latex": original + " = " + s.latex(converted) + " = " + s.latex(result)})
+                return original, steps
+        def collect(node):
+            for child in ast.iter_child_nodes(node):
+                collect(child)
+            if isinstance(node, (ast.BinOp, ast.Call)):
+                text = ast.unparse(node)
+                before = s.latex(expression(text, str(symbol), evaluate=False))
+                after = s.latex(expression(text, str(symbol)))
+                if before != after:
+                    steps.append({"label": "calculate", "latex": before + " = " + after})
+        collect(root)
+        if not steps:
+            steps.append({"label": "calculate", "latex": original + " = " + s.latex(result)})
+        return original, steps[-8:]
+    if operation == "solve":
+        steps.append({"label": "equation", "latex": s.latex(value) + " = 0"})
+        if value != 0 and s.degree(value, symbol) == 2:
+            a, b, c = s.Poly(value, symbol).all_coeffs()
+            discriminant = s.simplify(b ** 2 - 4 * a * c)
+            steps.append({"label": "discriminant", "latex": f"D = ({s.latex(b)})^2 - 4 \\cdot ({s.latex(a)}) \\cdot ({s.latex(c)}) = {s.latex(discriminant)}"})
+            if discriminant >= 0:
+                steps.append({"label": "quadraticFormula", "latex": f"{symbol} = \\frac{{-({s.latex(b)}) \\pm \\sqrt{{{s.latex(discriminant)}}}}}{{2 \\cdot ({s.latex(a)})}}"})
+        elif value != 0 and s.degree(value, symbol) == 1:
+            a, b = s.Poly(value, symbol).all_coeffs()
+            steps.append({"label": "isolateVariable", "latex": f"{symbol} = \\frac{{-({s.latex(b)})}}{{{s.latex(a)}}}"})
+        steps.append({"label": "realSolutions", "latex": f"{symbol} \\in {s.latex(result)}"})
+    elif operation == "differentiate":
+        for term in s.Add.make_args(value):
+            steps.append({"label": "differentiateTerm", "latex": f"\\frac{{d}}{{d{symbol}}}\\left({s.latex(term)}\\right) = {s.latex(s.diff(term, symbol))}"})
+        steps.append({"label": "result", "latex": f"f'({symbol}) = {s.latex(result)}"})
+    elif operation == "integrate":
+        steps.append({"label": "antiderivative", "latex": f"\\int \\left({s.latex(value)}\\right) d{symbol} = {s.latex(result)} + C"})
+        steps.append({"label": "checkDerivative", "latex": f"\\frac{{d}}{{d{symbol}}}\\left({s.latex(result)} + C\\right) = {s.latex(value)}"})
+    else:
+        steps.append({"label": "simplify", "latex": original + " = " + s.latex(result)})
+    return original, steps
 
 
 def calculate(payload):
@@ -92,7 +147,8 @@ def calculate(payload):
         raise ValueError("operation")
     if result.has(s.zoo, s.nan, s.oo, -s.oo):
         raise ValueError("undefined")
-    return {"operation": operation, "input": s.latex(value), "exact": str(result), "latex": s.latex(result), "variable": variable}
+    original, steps = derivation(payload, value, result, symbol)
+    return {"operation": operation, "input": original, "exact": str(result), "latex": s.latex(result), "variable": variable, "steps": steps}
 
 
 if __name__ == "__main__":

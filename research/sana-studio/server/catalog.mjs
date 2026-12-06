@@ -243,10 +243,13 @@ export function publicSource(hit, env) {
     durationSeconds: lesson.durationSeconds,
   };
 }
-export function catalogSummary(catalog) {
+export function catalogSummary(catalog, env = {}) {
   return {
     courses: catalog.courses.map((course) => ({
       ...course,
+      href: env.SANA_COURSE_ORIGIN
+        ? new URL(`/courses/${encodeURIComponent(course.id)}`, env.SANA_COURSE_ORIGIN).href
+        : null,
       lessons: catalog.lessons.filter((lesson) => lesson.courseId === course.id).length,
     })),
     lessons: catalog.lessons.length,

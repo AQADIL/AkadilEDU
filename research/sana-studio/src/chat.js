@@ -39,6 +39,61 @@ export async function streamReply(request, signal, onText, onMeta, token) {
   }
 }
 
+export function conversationContext(turns, currentContent, retryId) {
+  const textLength = (content) =>
+    content.reduce((total, part) => total + (part.type === 'text' ? part.text.length : 0), 0);
+  let remaining = 14000 - textLength(currentContent);
+  if (remaining < 0) throw new Error('context');
+  let images = Math.max(0, 5 - currentContent.filter((part) => part.type === 'image_url').length);
+  const pairs = [];
+  for (const turn of [...turns].reverse()) {
+    if (turn.id === retryId || !['complete', 'truncated', 'stopped'].includes(turn.status))
+      continue;
+    const meta = turn.meta || {};
+    const summary = {
+      action: meta.action,
+      calculation: meta.calculation && {
+        operation: meta.calculation.operation,
+        input: meta.calculation.input,
+        exact: meta.calculation.exact,
+      },
+      activity: meta.activity && {
+        kind: meta.activity.kind,
+        title: meta.activity.title,
+        values: meta.activity.values,
+      },
+      diagnostic: meta.diagnostic && {
+        text: meta.diagnostic.text,
+        options: meta.diagnostic.options,
+      },
+      feedback: meta.feedback && {
+        correct: meta.feedback.correct,
+        expected: meta.feedback.expected,
+      },
+      plan: meta.plan?.topics?.map(({ title, status }) => ({ title, status })),
+      identity: meta.identity,
+      sources: meta.sources?.map(({ title, excerpt }) => ({ title, excerpt })),
+    };
+    const answer = turn.answer || JSON.stringify(summary);
+    if (!answer.trim() || answer === '{}') continue;
+    const content = turn.content.filter((part) => part.type === 'text');
+    const cost = textLength(content) + answer.length;
+    if (cost > remaining || pairs.length === 9) break;
+    if (images && pairs.length === 0) {
+      const photos = turn.content.filter((part) => part.type === 'image_url').slice(0, images);
+      content.push(...photos);
+      images -= photos.length;
+    }
+    if (!content.length) continue;
+    remaining -= cost;
+    pairs.unshift([
+      { role: 'user', content },
+      { role: 'assistant', content: [{ type: 'text', text: answer }] },
+    ]);
+  }
+  return pairs.flat();
+}
+
 function imagePart(canvas) {
   return { type: 'image_url', image_url: { url: canvas.toDataURL('image/jpeg', 0.86) } };
 }

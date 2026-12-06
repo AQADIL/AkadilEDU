@@ -64,6 +64,7 @@ export function chatMiddleware(
   services = { prepare: prepareAssistant, state: assistantState },
 ) {
   let busy = false;
+  let activeCompletion = Promise.resolve();
   return async (req, res, next) => {
     if (!['/api/chat', '/api/state', '/api/conversations'].includes(req.url)) return next();
     const fail = (status, code) => {
@@ -92,6 +93,7 @@ export function chatMiddleware(
         }
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
         if (!body || typeof body !== 'object') throw new Error('request');
+        if (['open', 'new', 'list'].includes(body.action)) await activeCompletion;
         const payload = manageConversations(req, res, env, body);
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         res.end(JSON.stringify(payload));
@@ -130,6 +132,10 @@ export function chatMiddleware(
     )
       return fail(503, 'unavailable');
     busy = true;
+    let finishRequest;
+    activeCompletion = new Promise((resolve) => {
+      finishRequest = resolve;
+    });
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 180000);
     const abort = () => {
@@ -264,6 +270,7 @@ export function chatMiddleware(
       clearTimeout(timer);
       res.off('close', abort);
       busy = false;
+      finishRequest();
     }
   };
 }
