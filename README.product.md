@@ -26,6 +26,7 @@ AkadilEDU is a web learning platform for courses, lesson practice and preparatio
 - [Start here](#start-here)
 - [AkadilEDU ecosystem](#akadiledu-ecosystem)
 - [Learning experience](#learning-experience)
+- [Sana AI research studio](#sana-ai-research-studio)
 - [Product preview](#product-preview)
 - [Educator workspace](#educator-workspace)
 - [Architecture](#architecture)
@@ -46,6 +47,7 @@ AkadilEDU is a web learning platform for courses, lesson practice and preparatio
 | Study or continue a course | [Open AkadilEDU](https://akadiledu.web.app/) | Sign in and access the courses assigned to your account |
 | See what the platform offers | [Learning experience](#learning-experience) | Courses, lesson practice, tests and progress |
 | Explore short Telegram practice | [Meet AkadilEDU PRIME](https://github.com/AQADIL/AkadilEDU-PRIME/blob/main/README.product.md) | Channel quizzes and personal mistake review |
+| Explore the AI research implementation | [Sana AI research studio](#sana-ai-research-studio) | Assistant, symbolic mathematics and adaptive-learning code |
 | Run an authorised environment | [Development](#development) | Expand installation, environment and execution instructions |
 
 ## AkadilEDU ecosystem
@@ -60,8 +62,8 @@ AkadilEDU is a web learning platform for courses, lesson practice and preparatio
 </p>
 
 <p align="center">
-  <a href="https://github.com/AQADIL/AkadilEDU/blob/main/README.product.md">
-    <img src="https://github.com/AQADIL/AkadilEDU/raw/main/public/icons/logo-прозрачный.png" alt="AkadilEDU parent brand" width="110"><br>
+  <a href="README.product.md">
+    <img src="public/icons/logo-прозрачный.png" alt="AkadilEDU parent brand" width="110"><br>
     <strong>AkadilEDU</strong>
   </a><br>
   <sub>PARENT BRAND · WEB/PWA</sub><br>
@@ -88,7 +90,15 @@ AkadilEDU is a web learning platform for courses, lesson practice and preparatio
 </tr>
 </table>
 
-The brand relationship connects the product family. The two applications currently keep separate learner records; verified account linking and shared progress remain planned integrations.
+The brand relationship connects the product family. Sana AI is the local research implementation for mathematics assistance and individual study plans within this repository. The web application and Telegram bot currently keep separate learner records; verified account linking and shared progress remain planned integrations.
+
+## Sana AI research studio
+
+Sana brings together a multilingual mathematics conversation interface, image input, worked steps for supported problems through a symbolic math engine, and a study-plan view that links practice history to topics. Its [local studio](research/sana-studio/) contains the React interface, Node.js service, evaluation scripts and tests. The [adaptive-learning research folder](research/adaptive-learning/) contains the student-response modeling pipeline and its evaluation code.
+
+The assistant uses a local language-model runtime for interpreting questions and composing explanations; supported calculations are checked with SymPy. The study plan is designed to show students why a topic is recommended and to let them return to practice. Sana is a research implementation in this branch. The hosted AkadilEDU site is the web learning platform; this README does not imply that Sana or cross-channel progress synchronization has been deployed there.
+
+The accompanying [AkadilEDU preprint](https://doi.org/10.5281/zenodo.25014232) describes the ecosystem, model evaluation and intended path toward individual mathematics learning.
 
 ## Learning experience
 
@@ -196,6 +206,8 @@ Exact dependency declarations are in [`package.json`](package.json) and [`functi
 | [`src/i18n.js`](src/i18n.js) | Interface translations |
 | [`functions/`](functions/) | Server-side operations and administrative AI processing |
 | [`tests/`](tests/) | Application, validation, translation and access-rule tests |
+| [`research/sana-studio/`](research/sana-studio/) | Local Sana AI assistant, mathematics engine, interface and checks |
+| [`research/adaptive-learning/`](research/adaptive-learning/) | Student-response modeling and offline evaluation |
 | [`scripts/`](scripts/) | Security checks, administration and release tooling |
 | [`public/manifest.json`](public/manifest.json) | Web app presentation metadata |
 | [`database.rules.json`](database.rules.json), [`storage.rules`](storage.rules) | Client access rules |
@@ -281,7 +293,7 @@ For a manual connected check, sign in with an authorised test account, open an a
 <details>
 <summary><strong>Read current limitations and integration boundaries</strong></summary>
 
-Course access depends on enrolment, backend rules and the material available in the configured environment. The PWA manifest does not make streamed media available offline. Telegram progress synchronisation and student-facing AI learning plans remain planned integration work; no measured learning improvement is claimed here.
+Course access depends on enrolment, backend rules and the material available in the configured environment. The PWA manifest does not make streamed media available offline. Sana is available as local research code in this branch; Telegram progress synchronisation and student-facing AI learning plans on the hosted platform remain planned integration work. No measured learning improvement is claimed here.
 
 </details>
 
