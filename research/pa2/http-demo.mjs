@@ -11,8 +11,7 @@ const fixtureTokens = new Map([
 ]);
 const answerKey = new Map([['f1', '2'], ['g1', 'x']]);
 
-export function createFixtureService() {
-  const ledger = new EventLedger(links, catalog.questions);
+export function createFixtureService({ledger = new EventLedger(links, catalog.questions)} = {}) {
   const server = createServer(async (req, res) => {
     const reply = (status, value) => {
       res.writeHead(status, {'content-type':'application/json'});

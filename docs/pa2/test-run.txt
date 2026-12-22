@@ -1,18 +1,20 @@
-✔ retry counts once (0.446083ms)
-✔ linked channels contribute to the same learner (0.25175ms)
-✔ conflicting reuse of event ID is rejected (0.146ms)
-✔ other learners do not see the same attempts (0.034042ms)
-✔ missing and unlinked principals are rejected (0.050167ms)
-✔ client cannot select a learner or supply unknown questions (0.39ms)
-✔ invalid outcomes and IDs are rejected (0.04725ms)
-✔ returned records cannot mutate the ledger (0.034958ms)
-✔ real Sana planner consumes deduplicated attempts (1.06475ms)
-✔ synthetic Web and Telegram requests share deduplicated progress (15.762125ms)
-ℹ tests 10
+✔ retry counts once (0.487334ms)
+✔ linked channels contribute to the same learner (0.341167ms)
+✔ conflicting reuse of event ID is rejected (0.191416ms)
+✔ other learners do not see the same attempts (0.045ms)
+✔ missing and unlinked principals are rejected (0.064125ms)
+✔ client cannot select a learner or supply unknown questions (0.054375ms)
+✔ invalid outcomes and IDs are rejected (0.050334ms)
+✔ returned records cannot mutate the ledger (0.03675ms)
+✔ real Sana planner consumes deduplicated attempts (1.009333ms)
+✔ synthetic Web and Telegram requests share deduplicated progress (20.7285ms)
+✔ file ledger survives reopening and rejects conflicting writes from another connection (6.555ms)
+✔ HTTP plan reads file-backed attempts after service restart (17.959792ms)
+ℹ tests 12
 ℹ suites 0
-ℹ pass 10
+ℹ pass 12
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 71.226875
+ℹ duration_ms 94.841042

@@ -4,7 +4,7 @@ This isolated prototype checks idempotent recording of graded attempts from link
 
 ## Run
 
-Use Node.js 22.12 or later. No dependencies or network access are needed for this PoC.
+Use Node.js 24 or later. No dependencies or network access are needed for this PoC.
 
 ```sh
 node --test research/pa2/*.test.mjs
@@ -22,3 +22,5 @@ The fixture supplies already authenticated identities, server-graded outcomes an
 The demo submits a wrong Web answer twice and a correct Telegram answer once. The retry is marked duplicate, two attempts reach Sana, and Fractions appears before Functions. The demo runs the rule-based planner without a model service. No student data is included.
 
 The automated suite also starts an HTTP fixture service on a local ephemeral port. It exercises both channel routes and Sana planning with synthetic tokens and a synthetic answer key. This is the initial HTTP workflow, not a deployed Web or Telegram integration.
+
+The SQLite extension uses Node's built-in `node:sqlite` module. Its tests create temporary database files and remove them after the run. The HTTP restart test reads persisted attempts through the fixture service. Use Node.js 24 for the recorded run.

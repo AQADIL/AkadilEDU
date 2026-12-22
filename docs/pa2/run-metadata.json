@@ -1,5 +1,5 @@
 {
-  "utc": "2026-12-22T18:37:50.551054+00:00",
+  "utc": "2026-12-22T19:09:14.093131+00:00",
   "node": "v24.24.0",
   "baseCommit": "7b25f1b063bb83c7c035fb63f67ffcbf38cc57cf",
   "files": {
@@ -7,9 +7,11 @@
     "research/pa2/event-ledger.mjs": "9ee433e13e3779e840e9abf703f955b880bf6e83c39543d63cb75c449ab231a8",
     "research/pa2/event-ledger.test.mjs": "4921743e436bbdd3a0abd93bd85d4aa7d114fff70ef0b287e72bb3ce508e49ce",
     "research/pa2/fixture.mjs": "29bf592020dcff43248e6abfb4ba3977a48e303cbfdda876c745d12a9d14e07e",
-    "research/pa2/http-demo.mjs": "7e415763b239f49f03577e2699301aea509a260b9b137012971eb35c81070f2e",
+    "research/pa2/http-demo.mjs": "c261714fbd890a6f91a2156b80e7abf1c544566340ba75436181c4a6c5d18489",
     "research/pa2/http-demo.test.mjs": "09f343ac4a62989d01269429212b0a75a5ce24737727661f5974fc2487995382",
+    "research/pa2/sqlite-ledger.mjs": "e9ae26a4ec6409f87ebbb2f5dae3c75086be1d1c2e7838ab37d6e47566cfcbd1",
+    "research/pa2/sqlite-ledger.test.mjs": "553828d04922bec3191fdb8c584a89eb6c54693298547fede66d245e1cd943f5",
     "research/pa2/workflow.mjs": "9c17dcb29d591b93f52bea6e29fbb23493650183aadeca0340bd71326c08762f"
   },
-  "testsPassed": 10
+  "testsPassed": 12
 }

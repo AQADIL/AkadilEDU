@@ -8,7 +8,7 @@ Akadil Alish, SE-2426 • Individual project • Supervisor: Elvira Aitmukhanbet
 
 Assignment 1 defines the problem, scope, baseline and success criteria. This report turns them into a design for one learning journey: a learner answers a question, the server records the attempt once, and Sana shows the next topic and practice action. The existing web and Telegram products keep separate records. The local Sana prototype provides a planner. Verified linking and shared progress remain planned integration work.
 
-The first design decision concerns duplicate attempts and identity boundaries. The PoC passes deduplicated synthetic attempts to the existing Sana planner. Production identity verification, durable storage and live model inference remain planned work.
+The first design decision concerns duplicate attempts and identity boundaries. The PoC passes deduplicated synthetic attempts to the existing Sana planner. A file-backed SQLite extension checks persistence across restarts. Production identity verification, shared storage deployment and live model inference remain planned work.
 
 Submission basis: portfolio snapshot 7b25f1b063bb83c7c035fb63f67ffcbf38cc57cf. The report references Assignment 1 for its original problem and technology rationale. Proposed thresholds and estimates are planning decisions. The recorded PoC run is identified in docs/pa2/run-metadata.json.
 
@@ -62,7 +62,7 @@ A challenge expires after five minutes and can be redeemed once. An event ID ide
 
 ## 3. Traceability and acceptance tests
 
-The tests below are planned acceptance tests for the integrated release. The PoC covers a narrower event contract. Its ten tests are recorded separately in Section 8.
+The tests below are planned acceptance tests for the integrated release. The PoC covers a narrower event contract. Its 12 tests are recorded separately in Section 8.
 
 | Test / requirement | Backlog | Conditions and expected result |
 | --- | --- | --- |
@@ -79,26 +79,26 @@ The tests below are planned acceptance tests for the integrated release. The PoC
 
 ## 4. Prioritised backlog
 
-The proposed work items refine the existing YouTrack issues. B IDs are report identifiers. The linked AEDU issues remain the authoritative board items. Estimates are person-hours for one developer and include local verification.
+The B items break down the next integration phase. The board column links each item to an open follow-up issue. Several items share a parent issue. Closed earlier tickets retain their original history. Estimates are person-hours for one developer and include local verification.
 
 Owner for all items is Akadil Alish. P0 is essential for the core scenario, P1 supports the release, and P2 is reserved contingency. B-14 is capacity held for a triggered response, not a feature commitment.
 
 | ID / board | Priority | Requirements | Hours / dependencies | Acceptance |
 | --- | --- | --- | --- | --- |
-| B-01 / AEDU-12 | P0 | FR-01 | 5 h / — | Verified link and revocation; AT-01. |
-| B-02 / AEDU-13 | P0 | FR-02, FR-03 | 5 h / B-01 | Atomic event storage and counts; AT-02/03. |
-| B-03 / AEDU-14, 17 | P0 | FR-04, FR-05 | 4 h / B-02 | Plan and fallback contract; AT-04/05. |
-| B-04 / AEDU-21 | P0 | FR-02, NFR-01 | 4 h / B-02 | Integration test harness and fixtures; AT-02/07. |
-| B-05 / AEDU-18 | P1 | FR-04 | 7 h / B-03 | Web plan view opens accessible resources; AT-04. |
-| B-06 / AEDU-18 | P1 | FR-06 | 6 h / B-05 | Telegram reads active plan version; AT-06. |
-| B-07 / AEDU-23 | P1 | FR-02 | 4 h / B-02 | Restore isolated records and compare counts. |
-| B-08 / AEDU-21 | P0 | NFR-01, NFR-02 | 8 h / B-04 | Access and payload checks pass; AT-07/08. |
-| B-09 / AEDU-14 | P0 | NFR-03 | 3 h / B-03 | Timeout fallback and prior plan; AT-09. |
-| B-10 / AEDU-24 | P1 | FR-04, FR-06 | 6 h / B-06 | Consent and task observations recorded. |
-| B-11 / AEDU-21 | P1 | NFR-04 | 4 h / B-06 | Load report includes p95 and errors; AT-10. |
-| B-12 / AEDU-22 | P1 | All | 6 h / B-08, B-11 | Release evidence and reproduction guide. |
-| B-13 / AEDU-15 | P1 | FR-03, FR-05 | 4 h / B-03 | Review mappings and record coverage. |
-| B-14 / AEDU-22 | P2 | All | 6 h / Risk trigger | Reserved contingency for critical risk. |
+| B-01 AEDU-26 | P0 | FR-01 | 5 h / — | Verified link and revocation; AT-01. |
+| B-02 AEDU-26 | P0 | FR-02, FR-03 | 5 h / B-01 | Atomic event storage and counts; AT-02/03. |
+| B-03 AEDU-27 | P0 | FR-04, FR-05 | 4 h / B-02 | Plan and fallback contract; AT-04/05. |
+| B-04 AEDU-28 | P0 | FR-02, NFR-01 | 4 h / B-02 | Integration test harness and fixtures; AT-02/07. |
+| B-05 AEDU-27 | P1 | FR-04 | 7 h / B-03 | Web plan view opens accessible resources; AT-04. |
+| B-06 AEDU-27 | P1 | FR-06 | 6 h / B-05 | Telegram reads active plan version; AT-06. |
+| B-07 AEDU-23 | P1 | FR-02 | 4 h / B-02 | Restore isolated records and compare counts. |
+| B-08 AEDU-28 | P0 | NFR-01, NFR-02 | 8 h / B-04 | Access and payload checks pass; AT-07/08. |
+| B-09 AEDU-27 | P0 | NFR-03 | 3 h / B-03 | Timeout fallback and prior plan; AT-09. |
+| B-10 AEDU-24 | P1 | FR-04, FR-06 | 6 h / B-06 | Consent and task observations recorded. |
+| B-11 AEDU-28 | P1 | NFR-04 | 4 h / B-06 | Load report includes p95 and errors; AT-10. |
+| B-12 AEDU-29 | P1 | All | 6 h / B-08, B-11 | Release evidence and reproduction guide. |
+| B-13 AEDU-27 | P1 | FR-03, FR-05 | 4 h / B-03 | Review mappings and record coverage. |
+| B-14 AEDU-29 | P2 | All | 6 h / Risk trigger | Reserved contingency for critical risk. |
 
 ## 5. Risk register
 
@@ -180,7 +180,7 @@ ISO/IEC/IEEE 29148:2018 informs the requirement IDs, observable conditions and a
 
 ### Interface contract
 
-POST /learning/events accepts a server-graded event ID, question ID and outcome from a trusted adapter. It returns accepted or duplicate, or rejects a conflict. GET /learning/plan returns a version, evidence cutoff and up to five topic actions for the authenticated linked learner. These routes are proposed interfaces. The thin HTTP fixture adapter calls the event and planner functions; production identity verification and persistence remain planned.
+POST /learning/events accepts a server-graded event ID, question ID and outcome from a trusted adapter. It returns accepted or duplicate, or rejects a conflict. GET /learning/plan returns a version, evidence cutoff and up to five topic actions for the authenticated linked learner. These routes are proposed interfaces. The thin HTTP fixture adapter calls the event and planner functions. A SQLite adapter persists events locally. Production identity verification and shared storage deployment remain planned.
 
 ### Design trace
 
@@ -194,17 +194,17 @@ POST /learning/events accepts a server-graded event ID, question ID and outcome 
 
 ## 8. PoC and initial implementation
 
-Technical question: can identical retries be counted once while conflicting IDs and unauthorised identities are rejected? The protocol is in docs/pa2/poc-protocol.md. The executable code is in research/pa2. It uses synthetic trusted principals and server-graded outcomes, then calls the existing Sana buildPlan function. The bundled Sana modules are unchanged snapshots of the portfolio commit.
+Technical question: can identical retries be counted once while conflicting IDs and unauthorised identities are rejected? The protocol is in docs/pa2/poc-protocol.md. The executable code is in research/pa2. It uses synthetic trusted principals and server-graded outcomes, then calls the existing Sana buildPlan function. The Sana modules in the repository come from the portfolio commit.
 
-The exploratory run preceded the recorded protocol, so this is a reproducibility check rather than a prospective experiment. The later HTTP test was also added after the initial protocol and is labelled as an extension. The current reproduction passed 10 of 10 automated tests. The demo submitted a duplicate Web event and a distinct Telegram event. The ledger retained two attempts and Sana ranked Fractions first. An HTTP test then sent synthetic requests through Web and Telegram tokens and checked the shared plan, duplicate rejection and learner isolation. Exact output is in docs/pa2/test-run.txt and demo-output.json; file hashes and runtime are in run-metadata.json.
+The exploratory run preceded the recorded protocol. The HTTP and SQLite extensions were added later. The recorded run reproduces these cases. All 12 automated tests passed. The demo submitted a duplicate Web event and a distinct Telegram event. The ledger retained two attempts and Sana ranked Fractions first. HTTP tests checked shared plans and learner isolation. The SQLite tests closed and reopened a file database, checked duplicate and conflicting writes through two connections, and read a plan after a service restart. Output is in docs/pa2/test-run.txt and demo-output.json. File hashes and runtime are in run-metadata.json.
 
-The thin flow now crosses an HTTP request boundary, fixture grading, the in-memory event ledger and Sana planning. It remains a single process and uses synthetic tokens. It does not verify real identity tokens, persist data across restarts, run the prediction model or prove database transactions. The next implementation step is a production server adapter and durable atomic storage, followed by the integrated acceptance tests.
+The HTTP fixture grades answers and passes accepted events to Sana. The SQLite adapter uses a unique event key and a single insert to prevent duplicate records. It stores events in a file and reads them after reopening. The fixture uses synthetic tokens and links. Production identity checks, shared storage, model inference and concurrent load testing remain part of the integration phase. The two-connection test exercises sequential writes and does not measure simultaneous requests.
 
-Reproduce from the package root using Node.js 22.12 or later. Run node --test research/pa2/*.test.mjs, then node research/pa2/demo.mjs. The HTTP test binds only to local loopback; no external network or private credentials are required.
+Reproduce from the package root using Node.js 24 or later. Run node --test research/pa2/*.test.mjs, then node research/pa2/demo.mjs. The HTTP test binds only to local loopback; no external network or private credentials are required.
 
 ## 9. Effort and schedule
 
-The course workload is 150 hours. Earlier project work and course activities account for 78 hours. The remaining 72 person-hours include a six-hour contingency. One developer owns the schedule and carries out testing and documentation within these estimates.
+The course workload is 150 hours. The plan allocates 78 hours to earlier project work and course activities. The next integration phase is estimated at 72 person-hours, including a six-hour contingency. One developer owns the schedule and includes testing and documentation in each estimate.
 
 | Week | Work and dependencies | Hours |
 | --- | --- | --- |
@@ -224,7 +224,7 @@ If B-02 exceeds seven hours or duplicate counts persist, activate R-01 and use u
 
 ## 10. Evidence and submission
 
-The repository snapshot and task board are linked below. The package contains the PoC, test output, source hashes, protocol and design report. The proposed backlog refinements are recorded in docs/pa2/backlog.json. On 22 December 2026, the project owner reported completion of overdue work. The board states for AEDU-12, 13, 14, 15, 17, 18, 21 and 22 were updated to Done. These states reflect the owner’s report. AEDU-25 tracks publication of PA2 evidence and AEDU-26 tracks durable storage and production identity integration. Both follow-up tasks remain open. The report backlog is a proposed breakdown of the existing issues.
+The repository contains the PoC, test output, source hashes, protocol and design report. The backlog breakdown is in docs/pa2/backlog.json. On 22 December 2026, AEDU-12, 13, 14, 15, 17, 18, 21 and 22 were marked Done following the owner’s completion update. These historical tickets retain their original scope. The 72 hours in Section 9 cover the next integration phase. AEDU-26 tracks durable storage and identity integration, AEDU-27 covers the planner and channel views, AEDU-28 covers integrated verification, and AEDU-29 covers release evidence. AEDU-23 and AEDU-24 track recovery and the learner pilot. AEDU-25 records PA2 publication. The local PoC demonstrates the event contract with synthetic identities and a file-backed SQLite extension.
 
 Web repository: https://github.com/AQADIL/AkadilEDU
 
@@ -234,13 +234,15 @@ Board: https://akadiledu-diploma.youtrack.cloud/agiles/204-1/218-1
 
 Base version: https://github.com/AQADIL/AkadilEDU/tree/7b25f1b063bb83c7c035fb63f67ffcbf38cc57cf
 
-Individual contribution: Akadil Alish owns the project and its design decisions. The OpenAI assistant helped draft the report and develop the isolated PoC and tests. The student must review the design, reproduce the run and explain the decisions during the review. The PA2 design, code and test evidence are maintained on the pa2-design branch of the Web repository.
+Individual contribution: Akadil Alish owns the project and its design decisions. The OpenAI assistant helped draft the report and develop the isolated PoC and tests. The design review covers the decisions, traceability and PoC reproduction. The PA2 design, code and test evidence are maintained on the pa2-design branch of the Web repository.
 
 ### AI Use Statement
 
 The OpenAI assistant suggested design ideas, helped draft the requirements, plan and PoC tests, and checked English spelling and punctuation. I take responsibility for the final report and its explanation during the review. Key prompts are recorded in docs/ai-log.md.
 
 ### References
+
+Node.js, SQLite API. https://nodejs.org/docs/latest-v24.x/api/sqlite.html
 
 ISO/IEC/IEEE 29148:2018, Requirements engineering. https://www.iso.org/standard/72089.html
 

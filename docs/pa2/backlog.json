@@ -1,7 +1,7 @@
 [
   {
     "id": "B-01",
-    "issues": "AEDU-12",
+    "issues": "AEDU-26",
     "priority": "P0",
     "requirements": "FR-01",
     "hours": "5",
@@ -11,7 +11,7 @@
   },
   {
     "id": "B-02",
-    "issues": "AEDU-13",
+    "issues": "AEDU-26",
     "priority": "P0",
     "requirements": "FR-02, FR-03",
     "hours": "5",
@@ -21,7 +21,7 @@
   },
   {
     "id": "B-03",
-    "issues": "AEDU-14, 17",
+    "issues": "AEDU-27",
     "priority": "P0",
     "requirements": "FR-04, FR-05",
     "hours": "4",
@@ -31,7 +31,7 @@
   },
   {
     "id": "B-04",
-    "issues": "AEDU-21",
+    "issues": "AEDU-28",
     "priority": "P0",
     "requirements": "FR-02, NFR-01",
     "hours": "4",
@@ -41,7 +41,7 @@
   },
   {
     "id": "B-05",
-    "issues": "AEDU-18",
+    "issues": "AEDU-27",
     "priority": "P1",
     "requirements": "FR-04",
     "hours": "7",
@@ -51,7 +51,7 @@
   },
   {
     "id": "B-06",
-    "issues": "AEDU-18",
+    "issues": "AEDU-27",
     "priority": "P1",
     "requirements": "FR-06",
     "hours": "6",
@@ -71,7 +71,7 @@
   },
   {
     "id": "B-08",
-    "issues": "AEDU-21",
+    "issues": "AEDU-28",
     "priority": "P0",
     "requirements": "NFR-01, NFR-02",
     "hours": "8",
@@ -81,7 +81,7 @@
   },
   {
     "id": "B-09",
-    "issues": "AEDU-14",
+    "issues": "AEDU-27",
     "priority": "P0",
     "requirements": "NFR-03",
     "hours": "3",
@@ -101,7 +101,7 @@
   },
   {
     "id": "B-11",
-    "issues": "AEDU-21",
+    "issues": "AEDU-28",
     "priority": "P1",
     "requirements": "NFR-04",
     "hours": "4",
@@ -111,7 +111,7 @@
   },
   {
     "id": "B-12",
-    "issues": "AEDU-22",
+    "issues": "AEDU-29",
     "priority": "P1",
     "requirements": "All",
     "hours": "6",
@@ -121,7 +121,7 @@
   },
   {
     "id": "B-13",
-    "issues": "AEDU-15",
+    "issues": "AEDU-27",
     "priority": "P1",
     "requirements": "FR-03, FR-05",
     "hours": "4",
@@ -131,7 +131,7 @@
   },
   {
     "id": "B-14",
-    "issues": "AEDU-22",
+    "issues": "AEDU-29",
     "priority": "P2",
     "requirements": "All",
     "hours": "6",
