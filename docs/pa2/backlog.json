@@ -1,0 +1,142 @@
+[
+  {
+    "id": "B-01",
+    "issues": "AEDU-12",
+    "priority": "P0",
+    "requirements": "FR-01",
+    "hours": "5",
+    "dependencies": "—",
+    "acceptance": "Verified link and revocation; AT-01.",
+    "owner": "Akadil Alish"
+  },
+  {
+    "id": "B-02",
+    "issues": "AEDU-13",
+    "priority": "P0",
+    "requirements": "FR-02, FR-03",
+    "hours": "5",
+    "dependencies": "B-01",
+    "acceptance": "Atomic event storage and counts; AT-02/03.",
+    "owner": "Akadil Alish"
+  },
+  {
+    "id": "B-03",
+    "issues": "AEDU-14, 17",
+    "priority": "P0",
+    "requirements": "FR-04, FR-05",
+    "hours": "4",
+    "dependencies": "B-02",
+    "acceptance": "Plan and fallback contract; AT-04/05.",
+    "owner": "Akadil Alish"
+  },
+  {
+    "id": "B-04",
+    "issues": "AEDU-21",
+    "priority": "P0",
+    "requirements": "FR-02, NFR-01",
+    "hours": "4",
+    "dependencies": "B-02",
+    "acceptance": "Integration test harness and fixtures; AT-02/07.",
+    "owner": "Akadil Alish"
+  },
+  {
+    "id": "B-05",
+    "issues": "AEDU-18",
+    "priority": "P1",
+    "requirements": "FR-04",
+    "hours": "7",
+    "dependencies": "B-03",
+    "acceptance": "Web plan view opens accessible resources; AT-04.",
+    "owner": "Akadil Alish"
+  },
+  {
+    "id": "B-06",
+    "issues": "AEDU-18",
+    "priority": "P1",
+    "requirements": "FR-06",
+    "hours": "6",
+    "dependencies": "B-05",
+    "acceptance": "Telegram reads active plan version; AT-06.",
+    "owner": "Akadil Alish"
+  },
+  {
+    "id": "B-07",
+    "issues": "AEDU-23",
+    "priority": "P1",
+    "requirements": "FR-02",
+    "hours": "4",
+    "dependencies": "B-02",
+    "acceptance": "Restore isolated records and compare counts.",
+    "owner": "Akadil Alish"
+  },
+  {
+    "id": "B-08",
+    "issues": "AEDU-21",
+    "priority": "P0",
+    "requirements": "NFR-01, NFR-02",
+    "hours": "8",
+    "dependencies": "B-04",
+    "acceptance": "Access and payload checks pass; AT-07/08.",
+    "owner": "Akadil Alish"
+  },
+  {
+    "id": "B-09",
+    "issues": "AEDU-14",
+    "priority": "P0",
+    "requirements": "NFR-03",
+    "hours": "3",
+    "dependencies": "B-03",
+    "acceptance": "Timeout fallback and prior plan; AT-09.",
+    "owner": "Akadil Alish"
+  },
+  {
+    "id": "B-10",
+    "issues": "AEDU-24",
+    "priority": "P1",
+    "requirements": "FR-04, FR-06",
+    "hours": "6",
+    "dependencies": "B-06",
+    "acceptance": "Consent and task observations recorded.",
+    "owner": "Akadil Alish"
+  },
+  {
+    "id": "B-11",
+    "issues": "AEDU-21",
+    "priority": "P1",
+    "requirements": "NFR-04",
+    "hours": "4",
+    "dependencies": "B-06",
+    "acceptance": "Load report includes p95 and errors; AT-10.",
+    "owner": "Akadil Alish"
+  },
+  {
+    "id": "B-12",
+    "issues": "AEDU-22",
+    "priority": "P1",
+    "requirements": "All",
+    "hours": "6",
+    "dependencies": "B-08, B-11",
+    "acceptance": "Release evidence and reproduction guide.",
+    "owner": "Akadil Alish"
+  },
+  {
+    "id": "B-13",
+    "issues": "AEDU-15",
+    "priority": "P1",
+    "requirements": "FR-03, FR-05",
+    "hours": "4",
+    "dependencies": "B-03",
+    "acceptance": "Review mappings and record coverage.",
+    "owner": "Akadil Alish"
+  },
+  {
+    "id": "B-14",
+    "issues": "AEDU-22",
+    "priority": "P2",
+    "requirements": "All",
+    "hours": "6",
+    "dependencies": "Risk trigger",
+    "acceptance": "Reserved contingency for critical risk.",
+    "owner": "Akadil Alish"
+  }
+]

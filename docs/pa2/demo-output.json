@@ -1,0 +1,76 @@
+{
+  "fixture": "synthetic",
+  "retry": {
+    "duplicate": true
+  },
+  "attempts": [
+    {
+      "eventId": "attempt-1",
+      "learner": "learner-a",
+      "channel": "web",
+      "questionId": "f1",
+      "lessonId": "fractions",
+      "correct": 0
+    },
+    {
+      "eventId": "attempt-2",
+      "learner": "learner-a",
+      "channel": "telegram",
+      "questionId": "g1",
+      "lessonId": "functions",
+      "correct": 1
+    }
+  ],
+  "plan": {
+    "observedAnswers": 2,
+    "topics": [
+      {
+        "lessonId": "fractions",
+        "title": "Fractions",
+        "attempts": 1,
+        "wrong": 1,
+        "status": "needsPractice",
+        "source": {
+          "id": "fractions:lesson",
+          "lessonId": "fractions",
+          "title": "Fractions",
+          "course": "Synthetic maths",
+          "excerpt": "Fractions",
+          "start": null,
+          "end": null,
+          "kind": "lesson",
+          "generated": false,
+          "href": null
+        },
+        "nextQuestionId": null,
+        "priority": 1.6666666666666665
+      },
+      {
+        "lessonId": "functions",
+        "title": "Functions",
+        "attempts": 1,
+        "wrong": 0,
+        "status": "review",
+        "source": {
+          "id": "functions:lesson",
+          "lessonId": "functions",
+          "title": "Functions",
+          "course": "Synthetic maths",
+          "excerpt": "Functions",
+          "start": null,
+          "end": null,
+          "kind": "lesson",
+          "generated": false,
+          "href": null
+        },
+        "nextQuestionId": null,
+        "priority": 1.3333333333333333
+      }
+    ],
+    "modelStatus": "unavailable",
+    "modelDomain": null,
+    "modelVersion": null,
+    "modelEstimates": [],
+    "createdAt": "2026-12-22T18:22:07.645Z"
+  }
+}
