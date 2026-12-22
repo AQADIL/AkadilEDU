@@ -8,7 +8,7 @@ Purpose: inspect the assignment and existing project evidence, draft the SRS, ri
 
 Key user requests
 
-- “сделай все  теперь если что спрашивай”
-- “делай лучше используй . навыки разные пиши интересно все по криитериям и тд”
+- “check English spelling and punctuation in this reeady report that i did"
+- |check also the overal design , style, fonts , and i am open to listen any advices
 
 The generated code and report require the student's review. The recorded test output is from the local PoC run. Do not claim the production integration has been completed.
